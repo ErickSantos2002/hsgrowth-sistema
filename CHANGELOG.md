@@ -28,6 +28,15 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.11.37] — 30/11/2026
+
+### Alterado
+- **Contador na aba Liberações da Consulta de CNPJ:** o número amarelo de pedidos de liberação
+  pendentes, que já aparecia no menu ao lado de "Consulta de CNPJ", agora aparece também na aba
+  Liberações (só para admin e gerente). Os dois se atualizam juntos ao liberar ou recusar.
+
+---
+
 ## [1.11.36] — 27/11/2026
 
 ### Corrigido

@@ -25,6 +25,16 @@ interface ChangelogVersion {
  */
 const CHANGELOG: ChangelogVersion[] = [
   {
+    version: "1.11.37",
+    date: "30/11/2026",
+    entries: [
+      {
+        type: "improvement",
+        text: "Consulta de CNPJ: a aba Liberações agora mostra o número de pedidos esperando decisão, igual ao do menu.",
+      },
+    ],
+  },
+  {
     version: "1.11.36",
     date: "27/11/2026",
     entries: [
