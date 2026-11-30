@@ -15,6 +15,7 @@ import { useAuth } from "../../hooks/useAuth";
 import parceriasService, {
   ConsultaCnpj as Consulta, ConsultaHistoricoItem, FiltroHistorico, Parceiro, ResumoConsultas, mensagemDeErro,
 } from "../../services/parceriasService";
+import liberacoesCnpjService from "../../services/liberacoesCnpjService";
 import userService from "../../services/userService";
 import { showError } from "../../utils/toast";
 
@@ -35,6 +36,20 @@ export default function ConsultaCnpj() {
     setSearchParams(nova === "consulta" ? {} : { aba: nova }, { replace: true });
   // O contador de pendentes do menu escuta este evento (MainLayout).
   const avisarMenu = () => window.dispatchEvent(new Event(EVENTO_LIBERACOES));
+
+  // O mesmo número amarelo do menu, na aba Liberações. Só a gestão decide
+  // pedidos (para vendedor e SDR o backend conta 0). Escuta o mesmo evento:
+  // liberou ou recusou um pedido, a aba e o menu descem juntos.
+  const [pendentes, setPendentes] = useState(0);
+  useEffect(() => {
+    if (!veLiberacoes || !gestao) return;
+    const carregar = () => {
+      liberacoesCnpjService.contarPendentes().then(setPendentes).catch(() => setPendentes(0));
+    };
+    carregar();
+    window.addEventListener(EVENTO_LIBERACOES, carregar);
+    return () => window.removeEventListener(EVENTO_LIBERACOES, carregar);
+  }, [veLiberacoes, gestao]);
 
   const [cnpj, setCnpj] = useState("");
   const [consultando, setConsultando] = useState(false);
@@ -125,6 +140,14 @@ export default function ConsultaCnpj() {
             >
               <Icone size={18} />
               {rotulo}
+              {id === "liberacoes" && pendentes > 0 && (
+                <span
+                  className="rounded-full bg-amber-500 px-2 py-0.5 text-xs font-semibold text-white"
+                  title={`${pendentes} pedido(s) de liberação esperando`}
+                >
+                  {pendentes}
+                </span>
+              )}
             </button>
           ))}
         </div>
