@@ -34,6 +34,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 - **Contador na aba Liberações da Consulta de CNPJ:** o número amarelo de pedidos de liberação
   pendentes, que já aparecia no menu ao lado de "Consulta de CNPJ", agora aparece também na aba
   Liberações (só para admin e gerente). Os dois se atualizam juntos ao liberar ou recusar.
+- **Usuários em ordem alfabética:** a página de Usuários listava na ordem em que o banco
+  devolvia, sem padrão. Agora a lista vem de A a Z pelo nome (acentos e maiúsculas não atrapalham),
+  e os filtros de perfil, status e a busca continuam valendo sobre ela.
 
 ---
 
