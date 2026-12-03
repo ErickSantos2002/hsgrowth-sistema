@@ -69,7 +69,12 @@ const Users: React.FC = () => {
         page_size: 100,
       });
 
-      setUsers(response.users || []);
+      // O servidor devolve sem ordem definida; aqui fica de A a Z pelo nome.
+      // localeCompare em pt-BR põe "Álvaro" junto dos "A" e ignora maiúsculas.
+      const ordenados = [...(response.users || [])].sort((a, b) =>
+        (a.name || "").localeCompare(b.name || "", "pt-BR", { sensitivity: "base" })
+      );
+      setUsers(ordenados);
     } catch (error) {
       console.error("Erro ao carregar usuários:", error);
       showError("Erro ao carregar usuários");

@@ -32,6 +32,10 @@ const CHANGELOG: ChangelogVersion[] = [
         type: "improvement",
         text: "Consulta de CNPJ: a aba Liberações agora mostra o número de pedidos esperando decisão, igual ao do menu.",
       },
+      {
+        type: "improvement",
+        text: "Usuários: a lista agora aparece em ordem alfabética pelo nome.",
+      },
     ],
   },
   {
