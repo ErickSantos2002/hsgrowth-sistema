@@ -5,11 +5,11 @@ Completamente independentes dos boards de vendas.
 import asyncio
 import json
 from typing import Any, List, Optional
-from fastapi import APIRouter, BackgroundTasks, Depends, Query, Path, HTTPException, status, UploadFile, File
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Path, HTTPException, Request, status, UploadFile, File
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db, get_current_active_user, require_manager_or_admin, require_not_viewer, require_service_access, via_agente, MSG_AGENTE_403
+from app.api.deps import get_db, get_current_active_user, require_manager_or_admin, require_not_viewer, require_role, require_service_access, via_agente, MSG_AGENTE_403
 from app.core import realtime
 from app.services.service_board_service import ServiceBoardService, deal_value_by_card
 from app.schemas.service_board import (
@@ -29,6 +29,7 @@ from app.schemas.service import (
     ServiceCardServiceResponse, ServiceCardServiceSummary,
 )
 from app.models.user import User
+from app.models.audit_log import AuditLog
 from app.models.service_board import ServiceBoard
 
 router = APIRouter()
@@ -549,6 +550,43 @@ async def move_service_card(
         "service", board_id, card.id, card.list_id, float(card.position or 0)
     )
 
+    return _resposta_card_movido(db, card)
+
+
+@router.post("/{board_id}/cards/{card_id}/reopen-won", response_model=ServiceCardResponse)
+async def reopen_won_service_card(
+    request: Request,
+    board_id: int = Path(...),
+    card_id: int = Path(...),
+    current_user: User = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+) -> Any:
+    """Reverte um Ganho dado por engano (exclusivo de admin), igual ao de Vendas.
+
+    O card volta para a etapa ativa em que estava antes do Ganho. Não desfaz o
+    que o Ganho já fez (atividades concluídas, aviso ao GestorHS em cards de OS).
+    """
+    svc = ServiceBoardService(db)
+    card = svc.reopen_won_card(board_id, card_id, current_user)
+
+    db.add(AuditLog(
+        user_id=current_user.id,
+        action="UPDATE",
+        entity_type="ServiceCard",
+        entity_id=card_id,
+        description=f"Ganho revertido: card de serviço #{card_id} voltou para etapa ativa",
+        ip_address=request.client.host if request.client else "unknown",
+        user_agent=request.headers.get("user-agent", "unknown"),
+    ))
+    db.commit()
+
+    realtime.publish_card_moved(
+        "service", board_id, card.id, card.list_id, float(card.position or 0)
+    )
+    return _resposta_card_movido(db, card)
+
+
+def _resposta_card_movido(db: Session, card) -> ServiceCardResponse:
     return ServiceCardResponse(
         id=card.id,
         list_id=card.list_id,

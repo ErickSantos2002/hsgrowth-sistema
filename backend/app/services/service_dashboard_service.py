@@ -68,6 +68,10 @@ class ServiceDashboardService:
         if collection_type:
             cards = [c for c in cards if (c.business_info or {}).get("collection_type") == collection_type]
         card_ids = [c.id for c in cards]
+        # Cards que estão HOJE numa etapa de Ganho. Um Ganho revertido deixa o
+        # card_won no histórico, mas o card voltou para uma etapa ativa: ele não
+        # conta mais no funil, no ranking nem na evolução.
+        ainda_ganhos = {c.id for c in cards if c.list_id in done_ids}
 
         # Cards cujo ÚLTIMO motivo de perda é "Unificado em outro card" (esvaziados ao
         # mover aparelhos para outro card do mesmo CNPJ): não são perda real.
@@ -140,6 +144,9 @@ class ServiceDashboardService:
                 mv = mv.filter(ServiceCardActivity.user_id == user_id)
             for cid, meta in mv.all():
                 to_lid = (meta or {}).get("to_list_id")
+                # Ganho revertido: a entrada no Ganho não conta no funil.
+                if to_lid in done_ids and cid not in ainda_ganhos:
+                    continue
                 if to_lid in entered:
                     entered[to_lid].add(cid)
             entry_lid = min(lists, key=lambda x: (x.position or 0)).id if lists else None
@@ -175,7 +182,8 @@ class ServiceDashboardService:
             )
 
         # Eventos card_won/card_lost (usados para atribuição no ranking de colaboradores)
-        won_events = events("card_won")
+        # Só vale o card_won de quem AINDA está em Ganho (ver ainda_ganhos).
+        won_events = [(cid, uid) for cid, uid in events("card_won") if cid in ainda_ganhos]
         lost_events = events("card_lost")
 
         # Atribuição por usuário: cards que o próprio usuário marcou como ganho/perdido
@@ -424,7 +432,11 @@ class ServiceDashboardService:
         elif card_ids:
             # Atribuição: card_won/card_lost registrados pelo usuário nos 6 meses.
             evo_events = (
-                db.query(ServiceCardActivity.activity_type, ServiceCardActivity.created_at)
+                db.query(
+                    ServiceCardActivity.activity_type,
+                    ServiceCardActivity.created_at,
+                    ServiceCardActivity.service_card_id,
+                )
                 .filter(
                     ServiceCardActivity.service_card_id.in_(card_ids),
                     ServiceCardActivity.user_id == user_id,
@@ -432,7 +444,10 @@ class ServiceDashboardService:
                     ServiceCardActivity.created_at >= range_start,
                 ).all()
             )
-            for atype, dt in evo_events:
+            for atype, dt, cid in evo_events:
+                # Ganho revertido não entra na evolução (ver ainda_ganhos)
+                if atype == "card_won" and cid not in ainda_ganhos:
+                    continue
                 if dt:
                     key = (dt.year, dt.month)
                     if atype == "card_won":

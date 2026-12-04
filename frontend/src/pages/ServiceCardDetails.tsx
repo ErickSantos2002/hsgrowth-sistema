@@ -1268,6 +1268,36 @@ const ServiceCardDetails: React.FC = () => {
     showSuccess("Negócio reaberto!");
   };
 
+  // Reverte um Ganho dado por engano (só admin, igual ao de Vendas): o servidor
+  // devolve o card para a etapa de onde ele veio e registra no histórico.
+  const handleReopenWon = async () => {
+    if (!card) return;
+    const avisoGestorHS =
+      card.external_source === "gestorhs.os"
+        ? " Atenção: este card veio de uma OS do GestorHS, e o aviso de Ganho já enviado para lá não é desfeito."
+        : "";
+    const ok = await confirm({
+      title: "Reverter Ganho",
+      message:
+        "O negócio deixará de ser Ganho e voltará para a etapa em que estava antes. " +
+        "A dashboard deixa de contabilizá-lo como ganho. Depois você pode marcá-lo como Perdido." +
+        avisoGestorHS +
+        " Continuar?",
+      confirmText: "Reverter Ganho",
+      isDanger: true,
+    });
+    if (!ok) return;
+    try {
+      const atualizado = await serviceBoardService.reopenWon(numBoardId, numCardId);
+      // Saiu do Ganho: a bolinha "concluído" desmarca (mesma regra do mover)
+      setCard((prev) => (prev ? { ...prev, list_id: atualizado.list_id, checked_by_me: false } : prev));
+      reloadActivities();
+      showSuccess("Ganho revertido. O negócio voltou para a etapa anterior.");
+    } catch (e: any) {
+      showError(e?.response?.data?.detail || "Erro ao reverter o ganho.");
+    }
+  };
+
   if (loading || !card) {
     return (
       <div className="flex h-full items-center justify-center">
@@ -1346,6 +1376,16 @@ const ServiceCardDetails: React.FC = () => {
                 <div className="flex items-center gap-2 rounded-lg border border-emerald-500/50 bg-emerald-500/20 px-3 py-2 text-sm font-medium text-emerald-600 dark:text-emerald-400">
                   <CheckCircle2 size={16} /> Negócio Ganho
                 </div>
+                {/* Reverter Ganho — exclusivo de admin, igual ao de Vendas */}
+                {user?.role === "admin" && (
+                  <button
+                    onClick={handleReopenWon}
+                    title="Desfaz o Ganho e devolve o card para a etapa anterior"
+                    className="flex items-center gap-2 rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm font-medium text-amber-500 transition-colors hover:bg-amber-500/20 dark:text-amber-400"
+                  >
+                    <RefreshCw size={16} /> Reverter Ganho
+                  </button>
+                )}
                 <button onClick={handleClone} className="flex items-center gap-2 rounded-lg border border-gray-300 bg-gray-100 px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-gray-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
                   <Copy size={16} /> Clonar
                 </button>
