@@ -28,6 +28,20 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.11.38] — 04/12/2026
+
+### Adicionado
+- **Reverter Ganho nos boards de Serviço e de Cobrança:** o mesmo botão que já existe em
+  Vendas, só para admin. O card que ganhou por engano volta para a etapa em que estava antes
+  do Ganho (sem histórico, vai para a etapa ativa mais adiantada) e o histórico registra
+  "Ganho revertido". Não desfaz o que o Ganho já fez: as atividades concluídas continuam
+  concluídas e, em card de OS, o aviso de Ganho já mandado ao GestorHS não volta.
+- **Dashboard de Serviços sem o ganho revertido:** com filtro por colaborador, o funil, o
+  ranking, as recalibrações e a evolução contavam pelo evento de Ganho; agora só contam os
+  cards que continuam em Ganho. Sem filtro, a contagem já seguia a etapa atual do card.
+
+---
+
 ## [1.11.37] — 30/11/2026
 
 ### Alterado

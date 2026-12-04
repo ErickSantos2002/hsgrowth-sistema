@@ -25,6 +25,16 @@ interface ChangelogVersion {
  */
 const CHANGELOG: ChangelogVersion[] = [
   {
+    version: "1.11.38",
+    date: "04/12/2026",
+    entries: [
+      {
+        type: "feature",
+        text: "Serviços e Cobrança: admin pode reverter um Ganho dado por engano. O card volta para a etapa anterior e sai da contagem do dashboard.",
+      },
+    ],
+  },
+  {
     version: "1.11.37",
     date: "30/11/2026",
     entries: [
