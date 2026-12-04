@@ -90,6 +90,8 @@ export interface ServiceCard {
   contact_info?: Record<string, any>;
   payment_info?: Record<string, any>;
   business_info?: ServiceBusinessInfo;
+  // Origem externa (ex: "gestorhs.os" = card que veio de uma OS do GestorHS)
+  external_source?: string | null;
   // Desconto global + frete sobre o total dos serviços do card
   global_discount?: number;
   global_discount_type?: "value" | "percent";
@@ -419,6 +421,12 @@ class ServiceBoardService {
       list_id: listId,
       position,
     });
+    return r.data;
+  }
+
+  /** Reverte um Ganho (só admin): o card volta para a etapa de onde veio. */
+  async reopenWon(boardId: number, cardId: number): Promise<ServiceCard> {
+    const r = await api.post<ServiceCard>(`${BASE}/${boardId}/cards/${cardId}/reopen-won`);
     return r.data;
   }
 

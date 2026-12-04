@@ -865,6 +865,87 @@ class ServiceBoardService:
                 )
         return moved
 
+    @staticmethod
+    def _lista_ganho(lst) -> bool:
+        """Etapa de Ganho: por flag OU nome (mesma detecção do move_card)."""
+        return bool(lst) and (lst.is_done_stage or "ganho" in (lst.name or "").lower())
+
+    @staticmethod
+    def _lista_ativa(lst) -> bool:
+        """Etapa do meio do funil: nem Ganho nem Perdido (por flag ou nome)."""
+        if not lst:
+            return False
+        nome = (lst.name or "").lower()
+        return not (lst.is_done_stage or lst.is_lost_stage or "ganho" in nome or "perdido" in nome)
+
+    def reopen_won_card(self, board_id: int, card_id: int, user: User) -> ServiceCard:
+        """Reverte um Ganho dado por engano (só admin — a rota garante).
+
+        Devolve o card para a etapa ativa em que ele estava antes do Ganho e
+        registra "card_won_reverted" no histórico. Igual ao de Vendas, NÃO
+        re-executa nada do Ganho: as atividades que o Ganho concluiu continuam
+        concluídas e o aviso já mandado ao GestorHS (cards de OS) não é desfeito.
+
+        O dashboard deixa de contar o ganho sozinho: sem filtro ele olha a etapa
+        atual do card; com filtro por colaborador, só conta quem ainda está em Ganho.
+        """
+        card = self.get_card_in_board(board_id, card_id)
+        lista_ganho = self.repo.find_list_by_id(card.list_id)
+        if not self._lista_ganho(lista_ganho):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Este negócio não está marcado como Ganho.",
+            )
+
+        listas = {l.id: l for l in self.repo.list_lists_by_board(board_id)}
+
+        def ativa_deste_board(list_id) -> bool:
+            return list_id in listas and list_id != card.list_id and self._lista_ativa(listas[list_id])
+
+        # Destino: de onde o card veio quando entrou no Ganho. Se essa etapa não
+        # serve mais (apagada, virou terminal), a última etapa ativa por onde ele
+        # passou; sem histórico nenhum, a etapa ativa mais adiantada do funil.
+        destino_id = None
+        movimentos = [
+            a for a in self.repo.list_card_activities(card_id)  # mais recente primeiro
+            if a.category == "alteracao" and (a.activity_metadata or {}).get("to_list_id")
+        ]
+        entrada_no_ganho = next(
+            (a for a in movimentos if a.activity_metadata.get("to_list_id") == card.list_id), None
+        )
+        if entrada_no_ganho:
+            origem = entrada_no_ganho.activity_metadata.get("from_list_id")
+            if ativa_deste_board(origem):
+                destino_id = origem
+        if destino_id is None:
+            destino_id = next(
+                (a.activity_metadata["to_list_id"] for a in movimentos
+                 if ativa_deste_board(a.activity_metadata["to_list_id"])),
+                None,
+            )
+        if destino_id is None:
+            ativas = [l for l in listas.values() if ativa_deste_board(l.id)]
+            if not ativas:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail="Não há etapa ativa disponível para devolver o card.",
+                )
+            destino_id = max(ativas, key=lambda l: l.position or 0).id
+
+        destino = listas[destino_id]
+        # Entra no topo da etapa, como no avanço pela tela de detalhes.
+        moved = self.repo.move_card(card_id, destino_id, self.repo.top_position(destino_id))
+        self.log_event(
+            card_id, user, "card_won_reverted",
+            f"Ganho revertido: {lista_ganho.name} → {destino.name}",
+            {
+                "from_list_id": lista_ganho.id,
+                "to_list_id": destino_id,
+                "reverted_by": user.name if user else None,
+            },
+        )
+        return moved
+
     def _complete_pending_activities(self, card_id: int) -> int:
         """Conclui automaticamente as atividades pendentes do card (usado ao
         marcar Ganho/Perdido). Nunca quebra o fluxo.

@@ -5,7 +5,7 @@ import {
   StickyNote, ArrowRight, Package, User, Activity as ActivityIcon, Search,
   Download, Upload, X, Calendar, MessageCircle, Linkedin, MapPin, Video,
   MoreHorizontal, Save, Edit, ChevronDown, ChevronRight, ChevronUp, Loader2, MailX,
-  CheckCircle, XCircle,
+  CheckCircle, XCircle, RefreshCw,
 } from "lucide-react";
 import { AtividadeCard, AtividadesApi, apiDoCardDeServico } from "../../services/serviceActivityService";
 import { Person } from "../../services/personService";
@@ -452,6 +452,7 @@ const changeIcon = (type?: string): React.ReactNode => {
   switch (type) {
     case "stage_change": return <ArrowRight size={16} className="text-blue-400" />;
     case "card_won": return <CheckCircle size={16} className="text-emerald-400" />;
+    case "card_won_reverted": return <RefreshCw size={16} className="text-amber-400" />;
     case "card_lost": return <XCircle size={16} className="text-red-400" />;
     case "product_added":
     case "product_removed":
