@@ -56,6 +56,11 @@ class ServiceCard(Base, TimestampMixin, SoftDeleteMixin):
     # Quando o time foi avisado de que o card chegou. Nulo = ainda não avisado.
     avisado_em = Column(DateTime, nullable=True)
 
+    # Quando o CRM descobriu que a caixa do GestorHS já saiu do fluxo ativo lá
+    # (Finalizada/Cancelada — o GestorHS recusou a troca da proposta com 409). Daí em
+    # diante o card segue só no CRM: proposta e Ganho não são mais enviados ao GestorHS.
+    gestorhs_finalizada_em = Column(DateTime, nullable=True)
+
     # Identidade da entidade de origem, quando o card veio de um sistema externo.
     # Ex: ("gestorhs.os", "1234") ou ("gestorhs.calibracao", "500:2027-03-14").
     # Ambas NULL em cards criados por humanos.

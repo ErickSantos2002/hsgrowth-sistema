@@ -163,6 +163,8 @@ class ServiceCardResponse(ServiceCardBase):
     # Origem externa do card (ex.: "gestorhs.os" + id lá); None quando nasceu aqui
     external_source: Optional[str] = None
     external_id: Optional[str] = None
+    # Preenchido quando a caixa já foi finalizada no GestorHS: o CRM não envia mais nada pra lá
+    gestorhs_finalizada_em: Optional[datetime] = None
 
     model_config = {"from_attributes": True}
 

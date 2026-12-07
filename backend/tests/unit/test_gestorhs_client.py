@@ -102,8 +102,10 @@ def test_trocar_proposta_422_vira_recusou_com_detail(ligada, monkeypatch):
 @pytest.mark.parametrize("status", [404, 409])
 def test_trocar_proposta_404_e_409_viram_recusou(ligada, monkeypatch, status):
     monkeypatch.setattr(httpx, "put", _put_resp(status, json={"detail": "recusado"}))
-    with pytest.raises(gestorhs_client.GestorHSRecusou):
+    with pytest.raises(gestorhs_client.GestorHSRecusou) as exc:
         gestorhs_client.trocar_proposta("42", 476, "obs")
+    assert exc.value.status_code == status
+    assert exc.value.caixa_fora_do_fluxo is (status == 409)
 
 
 def test_trocar_proposta_4xx_sem_json_tem_detail_generico(ligada, monkeypatch):

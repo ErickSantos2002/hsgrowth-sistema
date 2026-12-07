@@ -21,6 +21,16 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
   tarefas dele — o time as usa de lembrete.
 
 ### Corrigido
+- **Card de Serviços com a caixa já finalizada no GestorHS não fechava:** caixas que seguiram
+  o fluxo no GestorHS sem passar pelo Ganho do CRM recusavam o número da proposta ("a
+  proposta só pode ser trocada até Preparando Retorno"), e sem ele o Ganho ficava travado.
+  Agora, quando o GestorHS recusa por fase (409), o número é gravado só no CRM, o card fica
+  marcado (`service_cards.gestorhs_finalizada_em`) e aparece o aviso "essa caixa já foi
+  finalizada no GestorHS". O Ganho desses cards também não é enviado ao GestorHS (nem o
+  no-op, que regravaria a proposta da caixa); a confirmação do Ganho repete o aviso e o
+  histórico registra "Ganho não enviado ao GestorHS". As demais recusas (proposta
+  inexistente, de outro cliente) continuam bloqueando.
+  - **Migration aditiva** (`4c5d6e7f8a9b`): pode rodar antes do deploy.
 - **Build do frontend no Easypanel:** o rollup 4.68.6 (publicado em 18/11/2026) quebra o
   `vite build` no Alpine (`Code is nested too deeply` em `react-dom/client.js`). Como o
   Dockerfile apaga o `package-lock.json`, a versão nova entrava sozinha. Fixado em `4.68.5`

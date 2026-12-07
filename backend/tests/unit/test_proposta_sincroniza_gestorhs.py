@@ -166,3 +166,68 @@ def test_card_os_sem_external_id_nao_chama(cenario, chamadas):
     card = _card(db, cenario["lista"], external_id=None)
     ServiceBoardService(db).update_card(card.id, _upd(proposal_number=476), user)
     assert chamadas == []
+
+
+# ─── Caixa já finalizada no GestorHS (recusa 409) ────────────────────────────
+
+def _recusa_409(*a, **k):
+    raise GestorHSRecusou("a proposta só pode ser trocada até Preparando Retorno", 409)
+
+
+def test_caixa_finalizada_grava_so_no_crm_e_marca_o_card(cenario, monkeypatch):
+    db, user = cenario["db"], cenario["user"]
+    card = _card(db, cenario["lista"])
+    monkeypatch.setattr("app.integrations.gestorhs_client.trocar_proposta", _recusa_409)
+    ServiceBoardService(db).update_card(card.id, _upd(proposal_number=476), user)
+    atual = _atual(db, card)
+    assert atual.business_info["proposal_number"] == 476
+    assert atual.gestorhs_finalizada_em is not None
+    ev = _eventos(db, card, "proposal_number_changed")
+    assert len(ev) == 1 and "caixa já foi finalizada no GestorHS" in ev[0].description
+
+
+def test_card_marcado_nao_chama_mais_o_gestorhs(cenario, chamadas):
+    from datetime import datetime
+    db, user = cenario["db"], cenario["user"]
+    card = _card(db, cenario["lista"], gestorhs_finalizada_em=datetime(2026, 12, 1))
+    ServiceBoardService(db).update_card(card.id, _upd(proposal_number=476), user)
+    assert chamadas == []
+    assert _atual(db, card).business_info["proposal_number"] == 476
+
+
+def test_recusa_que_nao_e_409_continua_bloqueando(cenario, monkeypatch):
+    db, user = cenario["db"], cenario["user"]
+    card = _card(db, cenario["lista"])
+
+    def _boom(*a, **k):
+        raise GestorHSRecusou("proposta #476 não encontrada", 404)
+
+    monkeypatch.setattr("app.integrations.gestorhs_client.trocar_proposta", _boom)
+    with pytest.raises(HTTPException) as exc:
+        ServiceBoardService(db).update_card(card.id, _upd(proposal_number=476), user)
+    assert exc.value.status_code == 422
+    atual = _atual(db, card)
+    assert atual.business_info["proposal_number"] == 474
+    assert atual.gestorhs_finalizada_em is None
+
+
+def test_ganho_de_card_marcado_nao_avisa_o_gestorhs(cenario, monkeypatch):
+    from datetime import datetime
+    db, user = cenario["db"], cenario["user"]
+    card = _card(db, cenario["lista"], gestorhs_finalizada_em=datetime(2026, 12, 1))
+    enviados = []
+    monkeypatch.setattr("app.services.service_board_service.enviar_ganho_gestorhs",
+                        lambda *a, **k: enviados.append(a))
+    ServiceBoardService(db)._notificar_ganho_gestorhs(card, user)
+    assert enviados == []
+    assert len(_eventos(db, card, "gestorhs_ganho_ignorado")) == 1
+
+
+def test_ganho_de_card_normal_continua_avisando(cenario, monkeypatch):
+    db, user = cenario["db"], cenario["user"]
+    card = _card(db, cenario["lista"])
+    enviados = []
+    monkeypatch.setattr("app.services.service_board_service.enviar_ganho_gestorhs",
+                        lambda *a, **k: enviados.append(a))
+    ServiceBoardService(db)._notificar_ganho_gestorhs(card, user)
+    assert len(enviados) == 1 and enviados[0][0] == "1212"

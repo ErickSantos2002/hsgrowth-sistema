@@ -582,12 +582,16 @@ class ServiceBoardService:
 
     def _sincronizar_proposta_gestorhs(
         self, card: ServiceCard, data: ServiceCardUpdate, user: User
-    ) -> Optional[tuple[Optional[int], int, bool]]:
+    ) -> Optional[tuple[Optional[int], int, str]]:
         """Confere a troca do número da proposta com o GestorHS ANTES de gravar.
 
-        Só vale para cards vindos de OS do GestorHS. Retorna (antigo, novo, avisado)
-        quando houve troca, ou None quando não se aplica. Recusa vira 422 e
-        indisponibilidade vira 503 — em ambos nada é gravado.
+        Só vale para cards vindos de OS do GestorHS. Retorna (antigo, novo, situacao)
+        quando houve troca, ou None quando não se aplica. `situacao`:
+        - "avisado": o GestorHS aceitou e trocou lá também;
+        - "desligada": integração desligada, gravou só aqui;
+        - "finalizada": a caixa já saiu do fluxo ativo no GestorHS (recusa 409, ou o
+          card já estava marcado) — grava só aqui, sem mexer lá.
+        As demais recusas viram 422 e indisponibilidade vira 503 — nada é gravado.
         """
         from app.integrations import gestorhs_client
 
@@ -600,23 +604,30 @@ class ServiceBoardService:
         antigo = self._numero_proposta((card.business_info or {}).get("proposal_number"))
         if novo is None or novo == antigo:
             return None
+        if card.gestorhs_finalizada_em is not None:
+            return antigo, novo, "finalizada"
         observacao = f"card #{card.id} · por {user.name or user.email}"
         try:
             avisado = gestorhs_client.trocar_proposta(str(card.external_id), novo, observacao)
         except gestorhs_client.GestorHSRecusou as e:
+            if e.caixa_fora_do_fluxo:
+                return antigo, novo, "finalizada"
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=e.detail)
         except gestorhs_client.GestorHSIndisponivel:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Não consegui confirmar o número da proposta com o GestorHS. Tente de novo.",
             )
-        return antigo, novo, bool(avisado)
+        return antigo, novo, "avisado" if avisado else "desligada"
 
     def update_card(self, card_id: int, data: ServiceCardUpdate, user: User) -> ServiceCard:
         card = self.get_card(card_id)
         old_title, old_client, old_person = card.title, card.client_id, card.person_id
         old_proposta = self._numero_proposta((card.business_info or {}).get("proposal_number"))
         troca_proposta = self._sincronizar_proposta_gestorhs(card, data, user)
+        if troca_proposta is not None and troca_proposta[2] == "finalizada" \
+                and card.gestorhs_finalizada_em is None:
+            card.gestorhs_finalizada_em = datetime.utcnow()  # gravado junto no update abaixo
         updated = self.repo.update_card(card, data)
         changed = data.model_dump(exclude_unset=True)
         if card.external_source != "gestorhs.os" and isinstance(changed.get("business_info"), dict):
@@ -631,12 +642,16 @@ class ServiceBoardService:
                              f"{'#' + str(old_proposta) if old_proposta is not None else '(nenhum)'} para #{nova_proposta}")
                 self.log_event(card_id, user, "proposal_number_changed", texto)
         if troca_proposta is not None:
-            antigo, novo, avisado = troca_proposta
+            antigo, novo, situacao = troca_proposta
             texto = (
                 f"Número da proposta alterado de "
                 f"{'#' + str(antigo) if antigo is not None else '(nenhum)'} para #{novo}"
             )
-            texto += " — GestorHS atualizado" if avisado else " — GestorHS não avisado (integração desligada)"
+            texto += {
+                "avisado": " — GestorHS atualizado",
+                "desligada": " — GestorHS não avisado (integração desligada)",
+                "finalizada": " — só no CRM: a caixa já foi finalizada no GestorHS, nada mudou lá",
+            }[situacao]
             self.log_event(card_id, user, "proposal_number_changed", texto)
         if "title" in changed and old_title != updated.title:
             self.log_event(card_id, user, "card_title_changed", f"Título alterado para: {updated.title}")
@@ -987,6 +1002,14 @@ class ServiceBoardService:
         quebrar o Ganho.
         """
         if card.external_source != "gestorhs.os" or not card.external_id:
+            return
+        if card.gestorhs_finalizada_em is not None:
+            # Caixa já finalizada lá: o Ganho fica só no CRM. Mesmo o "no-op" do
+            # GestorHS regravaria o número da proposta da caixa — por isso nem chama.
+            self.log_event(
+                card.id, user, "gestorhs_ganho_ignorado",
+                "Ganho não enviado ao GestorHS: a caixa já foi finalizada lá",
+            )
             return
         try:
             valor = deal_value_by_card(self.db, [card.id]).get(card.id, 0.0)

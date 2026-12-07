@@ -92,6 +92,8 @@ export interface ServiceCard {
   business_info?: ServiceBusinessInfo;
   // Origem externa (ex: "gestorhs.os" = card que veio de uma OS do GestorHS)
   external_source?: string | null;
+  // Caixa já finalizada no GestorHS: proposta e Ganho ficam só no CRM
+  gestorhs_finalizada_em?: string | null;
   // Desconto global + frete sobre o total dos serviços do card
   global_discount?: number;
   global_discount_type?: "value" | "percent";

@@ -54,7 +54,7 @@ import ServiceRelatedCardsSection from "../components/service/ServiceRelatedCard
 import LossReasonModal from "../components/cardDetails/LossReasonModal";
 import ClientModal from "../components/clients/ClientModal";
 import PersonModal from "../components/persons/PersonModal";
-import { showSuccess, showError } from "../utils/toast";
+import { showSuccess, showError, showWarning } from "../utils/toast";
 import { ehCpf, formatarDocumento, limparDocumento } from "../utils/formatters";
 import CardCheckButton from "../components/kanban/CardCheckButton";
 import { convertUTCToBrazil } from "../utils/timezone";
@@ -86,6 +86,9 @@ const mensagemDeErro = (e: any, padrao: string): string => {
 };
 
 const LOSS_REASONS = SERVICE_LOSS_REASONS;
+// Caixa que seguiu o fluxo no GestorHS sem passar pelo Ganho daqui (recusa 409 lá)
+const AVISO_CAIXA_FINALIZADA =
+  "Essa caixa já foi finalizada no GestorHS: aqui no CRM fica tudo salvo (inclusive o Ganho), mas nada é modificado lá.";
 const ADMIN_LOSS_REASON = SERVICE_ADMIN_LOSS_REASON;
 
 const TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
@@ -1194,7 +1197,8 @@ const ServiceCardDetails: React.FC = () => {
       }
     }
 
-    const ok = await confirm({ title: "Marcar como Ganho", message: `Mover este card para "${doneList.name}"?`, confirmText: "Ganho", isDanger: false });
+    const avisoGestor = card?.gestorhs_finalizada_em ? ` ${AVISO_CAIXA_FINALIZADA}` : "";
+    const ok = await confirm({ title: "Marcar como Ganho", message: `Mover este card para "${doneList.name}"?${avisoGestor}`, confirmText: "Ganho", isDanger: false });
     if (!ok) return;
     await handleMove(doneList.id);
   };
@@ -1421,7 +1425,15 @@ const ServiceCardDetails: React.FC = () => {
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* Coluna esquerda — 30% */}
         <div className="w-full flex-shrink-0 space-y-3 overflow-y-auto border-b border-gray-200 p-4 dark:border-slate-700/50 lg:w-[30%] lg:border-b-0 lg:border-r">
-          <ServiceSummarySection card={card} onUpdate={async (d) => { await updateCard(d); showSuccess("Card atualizado!"); }} boardId={numBoardId} cardId={numCardId} activities={activities} onFilesChanged={reloadActivities} />
+          <ServiceSummarySection card={card} onUpdate={async (d) => {
+            const jaFinalizada = !!card.gestorhs_finalizada_em;
+            const updated = await updateCard(d);
+            if (!jaFinalizada && updated.gestorhs_finalizada_em) {
+              showWarning(AVISO_CAIXA_FINALIZADA, 9000);
+            } else {
+              showSuccess("Card atualizado!");
+            }
+          }} boardId={numBoardId} cardId={numCardId} activities={activities} onFilesChanged={reloadActivities} />
           <ServiceClientSection card={card} onLink={async (id) => { await updateCard({ client_id: id }); showSuccess(id ? "Cliente vinculado!" : "Cliente desvinculado!"); }} />
           <ServiceContactSection card={card} onLink={async (id) => { await updateCard({ person_id: id }); showSuccess(id ? "Pessoa vinculada!" : "Pessoa desvinculada!"); }} />
           <ServiceDevicesSection

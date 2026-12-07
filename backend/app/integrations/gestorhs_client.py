@@ -32,9 +32,17 @@ def integracao_ativa() -> bool:
 class GestorHSRecusou(Exception):
     """O GestorHS respondeu 4xx: o número da proposta não foi aceito."""
 
-    def __init__(self, detail: str):
+    def __init__(self, detail: str, status_code: Optional[int] = None):
         super().__init__(detail)
         self.detail = detail
+        self.status_code = status_code
+
+    @property
+    def caixa_fora_do_fluxo(self) -> bool:
+        """409 = a caixa já saiu da janela ativa lá (Finalizada/Cancelada): o GestorHS
+        só aceita trocar a proposta até Preparando Retorno. As demais recusas (proposta
+        inexistente, de outro cliente) continuam sendo erro de verdade."""
+        return self.status_code == 409
 
 
 class GestorHSIndisponivel(Exception):
@@ -108,7 +116,7 @@ def trocar_proposta(caixa_id: str, numero: int, observacao: str) -> bool:
             pass
         if not isinstance(detail, str) or not detail:
             detail = f"O GestorHS recusou o número da proposta (HTTP {resp.status_code})."
-        raise GestorHSRecusou(detail)
+        raise GestorHSRecusou(detail, resp.status_code)
     if not resp.is_success:
         raise GestorHSIndisponivel(f"GestorHS respondeu HTTP {resp.status_code}")
     return True
