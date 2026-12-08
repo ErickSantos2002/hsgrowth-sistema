@@ -51,8 +51,8 @@ reunião vão para a pessoa errada.
 Restrição única `(card_id, person_id)`: a mesma pessoa não entra duas vezes no card.
 
 Model `app/models/card_person.py` (`CardPerson`), com `relationship` para `Person`.
-`Card` ganha `persons_links = relationship("CardPerson", order_by=position,
-cascade="all, delete-orphan")`.
+`Card` não ganha relationship: as consultas ficam no repository e a exclusão de card é
+coberta pelo `ondelete=CASCADE` do banco.
 
 ### `cards.person_id` = pessoa principal (derivado)
 
@@ -101,8 +101,14 @@ posições, contar responsáveis, listar responsáveis.
 | `sincronizar_principal(card)` | recalcula `cards.person_id` |
 | `destinatarios(card)` | responsáveis em ordem; sem responsável, `[Pessoa 1]`; sem ninguém, `[]` |
 
-Cada operação que muda algo registra atividade no card (ver §3) e publica no tempo real
-(`realtime`, scope `"sales"`) para a tela de outros usuários atualizar.
+Cada operação que muda algo registra atividade no card (ver §3). Não há publicação no
+tempo real: o `realtime` só tem evento de "card movido"; quem estiver com o card aberto vê
+a mudança ao recarregar (como já acontece hoje com o contato).
+
+**Card antigo / criado pelos caminhos antigos:** se `cards.person_id` estiver preenchido e
+essa pessoa não estiver na lista, `listar` a adiciona no fim (sem check) na primeira
+leitura. Isso cobre `create_card`, importação, integração e qualquer outro caminho que só
+grave `person_id`, sem precisar mexer em cada um.
 
 ### Endpoints (`app/api/v1/endpoints/cards.py`)
 
@@ -123,7 +129,7 @@ Resposta: a lista atualizada (`CardPersonResponse`: `person_id`, `position`,
 |---|---|
 | `POST /cards/{id}/person` (link antigo) | `vincular` (se não estiver) — **não** remove os outros |
 | `DELETE /cards/{id}/person` (unlink antigo) | desvincula a **pessoa principal** |
-| `create_card` com `person_id` (CardModal, API) | cria o vínculo como Pessoa 1, sem check |
+| `create_card` com `person_id` (CardModal, API) | vira Pessoa 1, sem check (pela adoção em `listar`) |
 | `card_import_service` (planilha) | idem |
 | `integration_card_service` (inbound) | idem |
 | `reopen_card` / `clone_card` | `copiar` a lista do card original (com checks) |
