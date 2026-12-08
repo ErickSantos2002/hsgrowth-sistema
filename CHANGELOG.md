@@ -11,6 +11,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 - **Motivo de perda "Aparelho em garantia" nos boards de Serviço e Cobrança:** entra na lista
   `SERVICE_LOSS_REASONS`, então aparece na janela de perda, no filtro "Motivo de perda" do
   kanban e no gráfico de motivos da dashboard de Serviços.
+- **Total no Ranking Vendedores (dashboard do vendedor):** linha "Total" no fim do ranking
+  com a soma do valor e dos negócios fechados dos vendedores listados (os 5 primeiros do
+  período — o servidor já manda só eles).
 - **Troca do número da proposta no card de Serviços (de OS) confere com o GestorHS:** ao
   alterar o número, o CRM consulta o GestorHS e corrige a caixa. Se o GestorHS recusar, a
   troca é bloqueada e o motivo aparece na tela, mantendo o Resumo em edição com o que foi

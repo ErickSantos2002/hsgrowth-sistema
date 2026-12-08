@@ -34,6 +34,10 @@ const CHANGELOG: ChangelogVersion[] = [
       },
       {
         type: "feature",
+        text: "Dashboard: o Ranking Vendedores mostra o Total no fim — soma do valor e dos negócios fechados.",
+      },
+      {
+        type: "feature",
         text: "Serviços: trocar o número da proposta no card confere com o GestorHS e corrige a caixa. Se o GestorHS recusar, o motivo aparece na tela.",
       },
       {
