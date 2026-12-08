@@ -25,6 +25,24 @@ interface ChangelogVersion {
  */
 const CHANGELOG: ChangelogVersion[] = [
   {
+    version: "1.11.39",
+    date: "08/12/2026",
+    entries: [
+      {
+        type: "feature",
+        text: "Serviços e Cobrança: novo motivo de perda \"Aparelho em garantia\".",
+      },
+      {
+        type: "feature",
+        text: "Serviços: trocar o número da proposta no card confere com o GestorHS e corrige a caixa. Se o GestorHS recusar, o motivo aparece na tela.",
+      },
+      {
+        type: "fix",
+        text: "Serviços: card com a caixa já finalizada no GestorHS agora consegue dar Ganho — aparece o aviso de que a caixa já foi finalizada lá.",
+      },
+    ],
+  },
+  {
     version: "1.11.38",
     date: "04/12/2026",
     entries: [
