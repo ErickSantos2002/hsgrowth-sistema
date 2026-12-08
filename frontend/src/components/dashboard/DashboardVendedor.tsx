@@ -67,6 +67,11 @@ const DashboardVendedor: React.FC<DashboardVendedorProps> = ({ kpis, periodLabel
   // Distribuição do pipeline por etapa
   const pipelineTotal = kpis.cards_by_stage?.reduce((sum, s) => sum + s.total_value, 0) ?? 0;
 
+  // Ranking: o servidor já manda só os 5 primeiros, então o total soma as linhas da tela
+  const ranking = kpis.top_sellers_this_month?.slice(0, 5) ?? [];
+  const rankingTotalValor = ranking.reduce((sum, s) => sum + (s.total_value || 0), 0);
+  const rankingTotalFechados = ranking.reduce((sum, s) => sum + (s.cards_won || 0), 0);
+
   return (
     <div className="space-y-6">
 
@@ -426,7 +431,7 @@ const DashboardVendedor: React.FC<DashboardVendedorProps> = ({ kpis, periodLabel
       </section>
 
       {/* ── 5. RANKING ────────────────────────────────────────────── */}
-      {kpis.top_sellers_this_month?.length > 0 && (
+      {ranking.length > 0 && (
         <section>
           <div className="rounded-xl border border-gray-200 bg-white p-5 dark:border-slate-700/50 dark:bg-slate-800/50">
             <div className="mb-4 flex items-center gap-2">
@@ -438,7 +443,7 @@ const DashboardVendedor: React.FC<DashboardVendedorProps> = ({ kpis, periodLabel
               </h3>
             </div>
             <div className="space-y-2">
-              {kpis.top_sellers_this_month.slice(0, 5).map((seller, i) => {
+              {ranking.map((seller, i) => {
                 const icons = [
                   <Trophy key={0} size={16} className="text-yellow-400" />,
                   <Medal  key={1} size={16} className="text-slate-400" />,
@@ -466,6 +471,13 @@ const DashboardVendedor: React.FC<DashboardVendedorProps> = ({ kpis, periodLabel
                   </div>
                 );
               })}
+            </div>
+            <div className="mt-3 flex items-center justify-between border-t border-gray-200 px-4 pt-3 dark:border-slate-700/50">
+              <span className="text-sm font-semibold text-slate-900 dark:text-white">Total</span>
+              <div className="text-right">
+                <p className="text-base font-bold text-emerald-500">{fmt(rankingTotalValor)}</p>
+                <p className="text-xs text-slate-400">{rankingTotalFechados} fechados</p>
+              </div>
             </div>
           </div>
         </section>
