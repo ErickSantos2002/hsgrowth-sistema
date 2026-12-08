@@ -2820,19 +2820,19 @@ EOF
 
 ---
 
-## Etapa 9: Verificação geral + release v1.11.39
+## Etapa 9: Verificação geral + release v1.11.40
 
 - [ ] **Step 1: Suíte do backend das áreas mexidas**
 
 Run: `docker exec -e PYTHONPATH=/app -w /app hsgrowth-api-local python -m pytest tests/unit/test_card_pessoas.py tests/unit/test_card_pessoas_integracao.py tests/unit/test_card_pessoas_travas.py tests/unit/test_card_pessoas_destinatarios.py tests/unit/test_sugestoes_de_reuniao.py tests/unit/test_convidados_do_convite.py tests/unit/test_lembrete_reuniao.py tests/unit/test_convite_e_reagendamento.py tests/unit/test_cards.py tests/unit/test_token_agente_vendas.py tests/unit/test_parcerias_cliente_pessoa.py tests/unit/test_global_search.py tests/unit/test_integration_card_service.py -q -p no:cacheprovider`
 Expected: todos passam. Se algum teste antigo falhar por esperar "substitui a pessoa" ou rótulo "Contato (…)", ajustar o teste à regra nova (e citar no relatório ao usuário).
 
-- [ ] **Step 2: Versão nos 3 lugares (v1.11.39, 08/12/2026 ou a data do dia)**
+- [ ] **Step 2: Versão nos 3 lugares (v1.11.40, 08/12/2026 ou a data do dia)**
 
-a) `CHANGELOG.md` — nova seção **entre** `## [Não lançado]` e a `## [1.11.38]`:
+a) `CHANGELOG.md` — nova seção **entre** `## [Não lançado]` e a `## [1.11.39]`:
 
 ```markdown
-## [1.11.39] - 08/12/2026
+## [1.11.40] - 08/12/2026
 
 ### Adicionado
 - **Vários contatos por negócio (Vendas):** "Informação de contato" virou uma lista (Pessoa 1, 2, 3…), cada pessoa com o check **Responsável**. Vincular/Cadastrar adicionam ao fim da lista em vez de substituir. Cards existentes: a pessoa atual virou a Pessoa 1, já responsável.
@@ -2847,13 +2847,13 @@ a) `CHANGELOG.md` — nova seção **entre** `## [Não lançado]` e a `## [1.11.
 - `5d6e7f8a9b0c` (aditiva): tabela `card_persons` + cópia da pessoa atual de cada card. Pode rodar antes do deploy.
 ```
 
-b) `frontend/src/components/common/ChangelogModal.tsx` — novo item no topo da lista de versões, no mesmo formato da entrada 1.11.38 (abrir o arquivo e copiar a estrutura), com `version: "1.11.39"`, data `08/12/2026`, tipo `"feature"` e os textos:
+b) `frontend/src/components/common/ChangelogModal.tsx` — novo item no topo da lista de versões, no mesmo formato da entrada 1.11.39 (abrir o arquivo e copiar a estrutura), com `version: "1.11.40"`, data `08/12/2026`, tipo `"feature"` e os textos:
 - "Informação de contato em lista: Pessoa 1, 2, 3… com o check Responsável."
 - "Para ir para Agendado: ao menos 1 responsável com nome, e-mail, cargo e área."
 - "Discador 'Para quem ligar?': escolhe a pessoa e depois o número."
 - "Convite, lembretes e e-mail vão para os responsáveis."
 
-c) `frontend/src/layouts/MainLayout.tsx` — rodapé `HSGrowth CRM v1.11.38` → `HSGrowth CRM v1.11.39`.
+c) `frontend/src/layouts/MainLayout.tsx` — rodapé `HSGrowth CRM v1.11.39` → `HSGrowth CRM v1.11.40`.
 
 - [ ] **Step 3: Type-check e build finais**
 
@@ -2865,7 +2865,7 @@ Expected: sem erros.
 ```bash
 git add CHANGELOG.md frontend/src/components/common/ChangelogModal.tsx frontend/src/layouts/MainLayout.tsx
 git commit -F - <<'EOF'
-chore(release): v1.11.39
+chore(release): v1.11.40
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 EOF
