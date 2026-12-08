@@ -204,6 +204,7 @@ export const SERVICE_LOSS_REASONS = [
   "Cliente Inadimplente",
   "Cliente em standby",
   "Sem Conserto",
+  "Aparelho em garantia",
 ];
 
 // Motivo exclusivo do Admin — descarte de cards criados errados (sem apagar).
