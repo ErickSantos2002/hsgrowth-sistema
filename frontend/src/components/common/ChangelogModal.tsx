@@ -25,6 +25,20 @@ interface ChangelogVersion {
  */
 const CHANGELOG: ChangelogVersion[] = [
   {
+    version: "1.11.41",
+    date: "10/12/2026",
+    entries: [
+      {
+        type: "fix",
+        text: "Informação de contato: menu de cada pessoa não fica mais cortado e a seção não fecha a cada alteração.",
+      },
+      {
+        type: "fix",
+        text: "Card ganho/perdido: dá para abrir cada pessoa e ver os contatos.",
+      },
+    ],
+  },
+  {
     version: "1.11.40",
     date: "10/12/2026",
     entries: [
