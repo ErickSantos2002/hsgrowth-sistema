@@ -101,7 +101,7 @@ def organizador_do_convite(db: Session, task: CardTask) -> Optional[User]:
 def convidados_do_convite(db: Session, task: CardTask, organizador: User) -> List[str]:
     """Os convidados do convite, sem o próprio organizador e sem repetição.
     Sem lista gravada (reunião antiga), o mesmo critério do convite: vendedor do
-    card e e-mails do contato."""
+    card e e-mails dos responsáveis (ou da Pessoa 1)."""
     from app.services.microsoft_graph_service import microsoft_graph_service
 
     if task.invited_emails:
@@ -111,8 +111,9 @@ def convidados_do_convite(db: Session, task: CardTask, organizador: User) -> Lis
         card = db.query(Card).filter(Card.id == task.card_id).first()
         if card and card.assigned_to and card.assigned_to.email:
             emails.append(card.assigned_to.email)
-        if card and card.person:
-            emails += [card.person.email, card.person.email_commercial, card.person.email_personal]
+        if card:
+            from app.services.card_person_service import CardPersonService
+            emails += CardPersonService(db).emails_destinatarios(card)
 
     proprio = (organizador.email or "").strip().lower()
     vistos, lista = set(), []

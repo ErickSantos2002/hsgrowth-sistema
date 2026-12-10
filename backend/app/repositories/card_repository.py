@@ -108,7 +108,13 @@ class CardRepository:
             query = query.filter(cond)
 
         if person_id is not None:
-            query = query.filter(Card.person_id == person_id)
+            # A pessoa pode estar em qualquer posição do card, não só como principal
+            from sqlalchemy import exists, or_
+            from app.models.card_person import CardPerson
+            query = query.filter(or_(
+                Card.person_id == person_id,
+                exists().where(CardPerson.card_id == Card.id, CardPerson.person_id == person_id),
+            ))
 
         if is_won is not None:
             # is_won no banco é INTEGER: 1=ganho, -1=perdido, 0=aberto
@@ -193,7 +199,13 @@ class CardRepository:
             query = query.filter(cond)
 
         if person_id is not None:
-            query = query.filter(Card.person_id == person_id)
+            # A pessoa pode estar em qualquer posição do card, não só como principal
+            from sqlalchemy import exists, or_
+            from app.models.card_person import CardPerson
+            query = query.filter(or_(
+                Card.person_id == person_id,
+                exists().where(CardPerson.card_id == Card.id, CardPerson.person_id == person_id),
+            ))
 
         if is_won is not None:
             # is_won no banco é INTEGER: 1=ganho, -1=perdido, 0=aberto

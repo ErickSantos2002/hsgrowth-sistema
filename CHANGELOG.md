@@ -5,6 +5,27 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.11.40] — 10/12/2026
+
+### Adicionado
+- **Vários contatos por negócio (Vendas):** "Informação de contato" virou uma lista (Pessoa 1, 2, 3…),
+  cada pessoa com o check **Responsável**. Vincular/Cadastrar adicionam ao fim da lista em vez de
+  substituir. Cards existentes: a pessoa atual virou a Pessoa 1, já responsável.
+- **Trava do Agendado:** para ir de Conectado para Agendado é preciso ao menos 1 responsável, e cada
+  responsável com nome, e-mail, cargo e área. Do Agendado em diante o negócio não fica sem responsável.
+- **Discador "Para quem ligar?":** escolhe a pessoa e depois o número, no botão Ligar, no 📞 de cada
+  pessoa, na Seção de Foco e no Modo Foco (que agora enxerga os 6 números).
+
+### Alterado
+- Convite de reunião, lembretes e "Enviar e-mail" vão para os responsáveis marcados (ou para a
+  Pessoa 1, se ninguém estiver marcado).
+- Histórico do card registra pessoa vinculada/desvinculada e marcada/desmarcada como responsável.
+- Filtro por pessoa e token do Agent Growth acham o card pela pessoa em qualquer posição da lista.
+
+### Migration
+- `5d6e7f8a9b0c` (aditiva): tabela `card_persons` + cópia da pessoa atual de cada card. Pode rodar
+  antes do deploy.
+
 ## [1.11.39] — 08/12/2026
 
 ### Adicionado

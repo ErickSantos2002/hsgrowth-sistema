@@ -1,7 +1,7 @@
 import { useState } from "react";
 import cardTaskService, { CardTask } from "../services/cardTaskService";
 import api4comService from "../services/api4comService";
-import personService, { Person } from "../services/personService";
+import { GrupoLigacao, gruposDeLigacao, numeroUnico } from "../utils/ligacao";
 import { Card } from "../types";
 import { showSuccess, showError, showWarning } from "../utils/toast";
 import { useConfirm } from "../contexts/ConfirmContext";
@@ -21,12 +21,13 @@ type LoadingStates = Record<number, ActionType | undefined>;
 
 /**
  * Estado do modal de seleção de número telefônico.
- * Inclui a pessoa carregada para exibir os números disponíveis.
+ * Inclui as pessoas do negócio com seus números.
  */
 export interface PhoneSelectState {
   taskId: number;
   cardId: number;
-  person: Person;
+  /** Pessoas do negócio com telefone, para o "Para quem ligar?" */
+  grupos: GrupoLigacao[];
 }
 
 /**
@@ -174,42 +175,35 @@ export function useActivityActions({ onSuccess, isViewer = false }: UseActivityA
       return;
     }
 
-    let person: Person;
+    let grupos: GrupoLigacao[];
     try {
-      person = await personService.getById(cardInfo.person_id);
+      grupos = await gruposDeLigacao(cardInfo.id);
     } catch (error) {
-      showError("Erro ao carregar dados da pessoa");
+      showError("Erro ao carregar as pessoas do negócio");
       return;
     }
 
-    // Monta lista de números disponíveis com rótulos
-    const availableNumbers = [
-      person.phone && { label: "Principal", number: person.phone },
-      person.phone_whatsapp && { label: "WhatsApp", number: person.phone_whatsapp },
-      person.phone_commercial && { label: "Comercial", number: person.phone_commercial },
-    ].filter(Boolean) as { label: string; number: string }[];
-
-    if (availableNumbers.length === 0) {
-      showWarning("A pessoa não possui nenhum número de telefone cadastrado");
+    if (grupos.length === 0) {
+      showWarning("Nenhuma pessoa do negócio possui número de telefone cadastrado");
       return;
     }
 
-    // Com apenas 1 número: confirmação direta
-    if (availableNumbers.length === 1) {
-      const { number, label } = availableNumbers[0];
+    // Com 1 número no total: confirmação direta
+    const unico = numeroUnico(grupos);
+    if (unico) {
       const confirmed = await confirm({
         title: "Iniciar chamada",
-        message: `Ligar para ${person.name} no número ${number} (${label})?`,
+        message: `Ligar para ${unico.pessoa.name} no número ${unico.numero.number} (${unico.numero.label})?`,
         confirmText: "Ligar",
         isDanger: false,
       });
       if (!confirmed) return;
-      await executeCall(task.id, number, cardInfo.id);
+      await executeCall(task.id, unico.numero.number, cardInfo.id);
       return;
     }
 
-    // Com 2+ números: abre modal de seleção de número (guarda a pessoa para exibir os números)
-    setPhoneSelectState({ taskId: task.id, cardId: cardInfo.id, person });
+    // Com 2+ números: abre o "Para quem ligar?" (agora com os 6 números de cada pessoa)
+    setPhoneSelectState({ taskId: task.id, cardId: cardInfo.id, grupos });
   };
 
   /**
