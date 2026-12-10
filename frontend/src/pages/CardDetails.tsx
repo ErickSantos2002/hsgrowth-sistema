@@ -124,11 +124,13 @@ const CardDetails: React.FC = () => {
   }, [cardId]);
 
   /**
-   * Carrega os dados do card com todos os relacionamentos
+   * Carrega os dados do card com todos os relacionamentos.
+   * `silencioso`: recarrega sem a tela de "Carregando..." — a página não é
+   * desmontada e as seções abertas continuam abertas.
    */
-  const loadCardData = async () => {
+  const loadCardData = async (silencioso = false) => {
     try {
-      setLoading(true);
+      if (!silencioso) setLoading(true);
       const cardData = await cardService.getExpanded(Number(cardId));
       setCard(cardData);
       setTitleValue(cardData.title);
@@ -1130,7 +1132,7 @@ const CardDetails: React.FC = () => {
             {/* Seção: Informação de Contato (Pessoa) */}
             <ContactSection
               card={card}
-              onUpdate={loadCardData}
+              onUpdate={() => loadCardData(true)}
               readOnly={isReadOnly}
               onLigarPara={!isReadOnly && !card.is_won && !card.is_lost ? (id) => handleQuickCall(id) : undefined}
             />
