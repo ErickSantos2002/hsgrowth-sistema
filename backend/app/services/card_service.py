@@ -1323,8 +1323,9 @@ class CardService:
             # Contato: apenas vinculado (dados detalhados exigidos em Conectado → Agendado)
             # Negócio: canal de aquisição, detalhamento, tipo de negócio
             # (A regra de Empresa vinculada migrou para a Etapa 1 — Prospecção → Conectado.)
-            if not card.person_id:
-                missing.append("contato vinculado ao negócio")
+            from app.services.card_person_service import CardPersonService
+            pessoas_do_card = CardPersonService(self.db)
+            missing.extend(pessoas_do_card.pendencias_lead_novo(card))
 
             if not (card.acquisition_channel or "").strip():
                 missing.append("canal de aquisição")
@@ -1386,24 +1387,9 @@ class CardService:
             # Produto, vendedor, dados do contato, implementação, pessoas para manusear,
             # colaboradores, status do cliente e reunião se aparelho Phoebus
             if source_index >= 2:
-                # Dados detalhados do contato (exigidos aqui, não em Lead Novo)
-                if card.person_id:
-                    person = self.db.query(Person).filter(Person.id == card.person_id).first()
-                    if person:
-                        if not (person.name or "").strip():
-                            missing.append("nome do contato")
-                        has_email = any([
-                            (person.email or "").strip(),
-                            (person.email_commercial or "").strip(),
-                            (person.email_personal or "").strip(),
-                            (person.email_alternative or "").strip(),
-                        ])
-                        if not has_email:
-                            missing.append("e-mail do contato")
-                        if not (person.position or "").strip():
-                            missing.append("cargo do contato")
-                        if not (person.area or "").strip():
-                            missing.append("área/departamento do contato")
+                # Responsáveis (exigidos aqui, não em Lead Novo): ao menos 1, e
+                # cada um com nome, e-mail, cargo e área — o convite vai para todos
+                missing.extend(pessoas_do_card.pendencias_agendado(card))
 
                 # Busca produtos vinculados ao card com join no catálogo
                 card_products = (

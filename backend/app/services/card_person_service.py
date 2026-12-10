@@ -97,6 +97,29 @@ class CardPersonService:
             return lista.id in ids and ids.index(lista.id) in INDICES_PROSPECCAO_EXIGEM_RESPONSAVEL
         return False
 
+    def pendencias_lead_novo(self, card: Card) -> List[str]:
+        """Lead Novo → Prospecção: ao menos 1 pessoa no card."""
+        return [] if self.listar(card) else ["contato vinculado ao negócio"]
+
+    def pendencias_agendado(self, card: Card) -> List[str]:
+        """Conectado → Agendado: ao menos 1 responsável, e cada um com nome,
+        e-mail, cargo e área (o convite vai para todos os marcados)."""
+        responsaveis = [v.person for v in self.listar(card) if v.is_responsible]
+        if not responsaveis:
+            return ["ao menos 1 contato marcado como responsável"]
+        faltas: List[str] = []
+        for pessoa in responsaveis:
+            nome = (pessoa.name or "").strip() or f"pessoa #{pessoa.id}"
+            if not (pessoa.name or "").strip():
+                faltas.append(f"nome do contato ({nome})")
+            if not email_principal(pessoa):
+                faltas.append(f"e-mail do contato ({nome})")
+            if not (pessoa.position or "").strip():
+                faltas.append(f"cargo do contato ({nome})")
+            if not (pessoa.area or "").strip():
+                faltas.append(f"área/departamento do contato ({nome})")
+        return faltas
+
     # ── Escrita ──────────────────────────────────────────────────────────────
 
     def vincular(self, card: Card, person_id: int, user: User) -> List[CardPerson]:
