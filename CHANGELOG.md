@@ -5,6 +5,15 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.11.41] — 10/12/2026
+
+### Corrigido
+- **Informação de contato:** o menu ⋮ de cada pessoa (Subir, Descer, Editar, Desvincular) era cortado
+  pela borda da seção; agora abre como uma faixa dentro da própria linha.
+- Vincular, marcar responsável ou mudar a ordem não fecha mais a seção (o card recarrega sem a tela
+  de "Carregando...").
+- Em card ganho/perdido (somente leitura) dá para abrir cada pessoa e ver e-mails e telefones.
+
 ## [1.11.40] — 10/12/2026
 
 ### Adicionado

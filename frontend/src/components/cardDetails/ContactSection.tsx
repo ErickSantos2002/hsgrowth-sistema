@@ -143,7 +143,7 @@ const ContactSection: React.FC<ContactSectionProps> = ({ card, onUpdate, readOnl
   );
 
   const itemMenu =
-    "flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 disabled:opacity-40";
+    "flex items-center gap-1 rounded-md border border-gray-200 dark:border-slate-700 px-2 py-1 text-xs text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40";
 
   return (
     <>
@@ -151,7 +151,6 @@ const ContactSection: React.FC<ContactSectionProps> = ({ card, onUpdate, readOnl
         title={pessoas.length > 0 ? `Informação de Contato (${pessoas.length})` : "Informação de Contato"}
         defaultExpanded={false}
         icon={<User size={18} />}
-        readOnly={readOnly}
       >
         <div className="space-y-3">
           {botoesAdicionar}
@@ -212,40 +211,41 @@ const ContactSection: React.FC<ContactSectionProps> = ({ card, onUpdate, readOnl
                       </button>
                     )}
 
-                    <div className="relative flex-shrink-0">
-                      <button
-                        onClick={() => setMenuAberto(menuAberto === p.person_id ? null : p.person_id)}
-                        className="rounded p-1 text-slate-400 hover:bg-gray-200 dark:hover:bg-slate-700"
-                        title="Mais ações"
-                      >
-                        <MoreVertical size={16} />
-                      </button>
-                      {menuAberto === p.person_id && (
-                        <div className="absolute right-0 top-full z-20 mt-1 w-44 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-800">
-                          {!readOnly && (
-                            <>
-                              <button className={itemMenu} disabled={indice === 0}
-                                onClick={() => { setMenuAberto(null); aplicar(() => personService.updateCardPerson(card.id, p.person_id, { mover: "subir" })); }}>
-                                <ArrowUp size={14} /> Subir
-                              </button>
-                              <button className={itemMenu} disabled={indice === pessoas.length - 1}
-                                onClick={() => { setMenuAberto(null); aplicar(() => personService.updateCardPerson(card.id, p.person_id, { mover: "descer" })); }}>
-                                <ArrowDown size={14} /> Descer
-                              </button>
-                            </>
-                          )}
-                          <button className={itemMenu} onClick={() => { setMenuAberto(null); setEditando(p.person); }}>
-                            <Pencil size={14} /> Editar pessoa
+                    <button
+                      onClick={() => setMenuAberto(menuAberto === p.person_id ? null : p.person_id)}
+                      className={`flex-shrink-0 rounded p-1 text-slate-400 hover:bg-gray-200 dark:hover:bg-slate-700 ${menuAberto === p.person_id ? "bg-gray-200 dark:bg-slate-700" : ""}`}
+                      title="Mais ações"
+                    >
+                      <MoreVertical size={16} />
+                    </button>
+                  </div>
+
+                  {/* Ações da pessoa: faixa dentro da própria linha (um menu flutuante
+                      seria cortado pela borda da seção) */}
+                  {menuAberto === p.person_id && (
+                    <div className="flex flex-wrap gap-1 border-t border-gray-200 dark:border-slate-700 px-3 py-2">
+                      {!readOnly && (
+                        <>
+                          <button className={itemMenu} disabled={indice === 0}
+                            onClick={() => { setMenuAberto(null); aplicar(() => personService.updateCardPerson(card.id, p.person_id, { mover: "subir" })); }}>
+                            <ArrowUp size={14} /> Subir
                           </button>
-                          {!readOnly && (
-                            <button className={`${itemMenu} text-red-500 dark:text-red-400`} onClick={() => handleDesvincular(p)}>
-                              <Trash2 size={14} /> Desvincular
-                            </button>
-                          )}
-                        </div>
+                          <button className={itemMenu} disabled={indice === pessoas.length - 1}
+                            onClick={() => { setMenuAberto(null); aplicar(() => personService.updateCardPerson(card.id, p.person_id, { mover: "descer" })); }}>
+                            <ArrowDown size={14} /> Descer
+                          </button>
+                        </>
+                      )}
+                      <button className={itemMenu} onClick={() => { setMenuAberto(null); setEditando(p.person); }}>
+                        <Pencil size={14} /> Editar pessoa
+                      </button>
+                      {!readOnly && (
+                        <button className={`${itemMenu} text-red-500 dark:text-red-400`} onClick={() => handleDesvincular(p)}>
+                          <Trash2 size={14} /> Desvincular
+                        </button>
                       )}
                     </div>
-                  </div>
+                  )}
 
                   {aberta && (
                     <div className="border-t border-gray-200 dark:border-slate-700 px-3 py-3">
