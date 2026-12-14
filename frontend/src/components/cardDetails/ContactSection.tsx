@@ -143,7 +143,7 @@ const ContactSection: React.FC<ContactSectionProps> = ({ card, onUpdate, readOnl
   );
 
   const itemMenu =
-    "flex items-center gap-1 rounded-md border border-gray-200 dark:border-slate-700 px-2 py-1 text-xs text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40";
+    "flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-gray-200 dark:border-slate-700 px-2 py-1 text-xs text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40";
 
   return (
     <>
@@ -223,7 +223,7 @@ const ContactSection: React.FC<ContactSectionProps> = ({ card, onUpdate, readOnl
                   {/* Ações da pessoa: faixa dentro da própria linha (um menu flutuante
                       seria cortado pela borda da seção) */}
                   {menuAberto === p.person_id && (
-                    <div className="flex flex-wrap gap-1 border-t border-gray-200 dark:border-slate-700 px-3 py-2">
+                    <div className="flex flex-wrap gap-2 border-t border-gray-200 dark:border-slate-700 px-3 py-2">
                       {!readOnly && (
                         <>
                           <button className={itemMenu} disabled={indice === 0}
