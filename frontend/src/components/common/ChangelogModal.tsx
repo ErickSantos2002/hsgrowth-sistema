@@ -25,6 +25,16 @@ interface ChangelogVersion {
  */
 const CHANGELOG: ChangelogVersion[] = [
   {
+    version: "1.11.42",
+    date: "14/12/2026",
+    entries: [
+      {
+        type: "fix",
+        text: "Informação de contato: os botões de ação de cada pessoa ocupam a largura toda da faixa.",
+      },
+    ],
+  },
+  {
     version: "1.11.41",
     date: "10/12/2026",
     entries: [

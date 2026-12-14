@@ -5,6 +5,12 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.11.42] — 14/12/2026
+
+### Corrigido
+- **Informação de contato:** os botões Subir, Descer, Editar pessoa e Desvincular dividem a largura
+  da faixa por igual, centralizados.
+
 ## [1.11.41] — 10/12/2026
 
 ### Corrigido
