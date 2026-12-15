@@ -25,6 +25,17 @@ interface ChangelogVersion {
  */
 const CHANGELOG: ChangelogVersion[] = [
   {
+    version: "1.11.45",
+    date: "15/12/2026",
+    entries: [
+      { type: "feature", text: "Parcerias: parceiro Ativo (aceitou os termos) e Ativado (usou o canal) separados; o Ativado muda sozinho." },
+      { type: "feature", text: "Parceiro Perdido com motivo, e Reabrir (só admin e gerente)." },
+      { type: "feature", text: "Card do parceiro com um Salvar só, que aparece quando há alteração, e aviso ao sair sem salvar." },
+      { type: "feature", text: "Equipe e Acessos ao CRM juntos no bloco Equipe do card do parceiro." },
+      { type: "feature", text: "Alerta de parceiro ativo há 30 dias sem oportunidade; dashboard com parceiros ativos e ativados." },
+    ],
+  },
+  {
     version: "1.11.44",
     date: "15/12/2026",
     entries: [
