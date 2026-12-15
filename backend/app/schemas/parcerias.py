@@ -1160,6 +1160,7 @@ class DashHS(DashSecoes):
     ranking_empresas: List[DashRankingEmpresa]
     ranking_hunters: List[DashRankingHunter]
     paradas: List[DashCarteiraItem]
+    situacoes: Dict[str, int] = {}
     comissoes: DashComissoes
     riscos: DashRiscosHS
 
