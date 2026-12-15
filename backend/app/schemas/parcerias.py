@@ -175,6 +175,26 @@ class ParceiroCreate(BaseModel):
     def _pix_em_branco(cls, valor):
         return (valor or "").strip() or None
 
+    @field_validator("partner_type")
+    @classmethod
+    def _tipo_da_lista(cls, valor):
+        return listas.opcao(valor, listas.TIPOS_DE_PARCEIRO, "Tipo de parceiro")
+
+    @field_validator("origin")
+    @classmethod
+    def _origem_da_lista(cls, valor):
+        return listas.opcao(valor, listas.ORIGENS, "Origem do parceiro")
+
+    @field_validator("region")
+    @classmethod
+    def _ufs_da_lista(cls, valor):
+        return listas.normalizar_ufs(valor)
+
+    @field_validator("segment")
+    @classmethod
+    def _setores_da_lista(cls, valor):
+        return listas.normalizar_setores(valor)
+
 
 class ParceiroUpdate(ParceiroCreate):
     name: Optional[str] = Field(None, min_length=1, max_length=255)

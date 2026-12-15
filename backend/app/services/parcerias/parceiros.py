@@ -18,7 +18,7 @@ from app.schemas.parcerias import (
     ParceiroUpdate,
 )
 from app.services import criacao_de_login
-from app.services.parcerias import acesso, atividades, indicacoes
+from app.services.parcerias import acesso, atividades, indicacoes, listas
 
 MENSAGEM_SITUACAO_FIXA = "As situações mudam sozinhas (convite e aceite) ou pelo botão Bloquear."
 MENSAGEM_BLOQUEADO = "Desbloqueie o parceiro antes."
@@ -51,6 +51,8 @@ def criar(db: Session, user: User, dados: ParceiroCreate) -> Partner:
     acesso.conferir_responsavel(db, dados.hs_owner_id)
     _conferir_indicador(db, dados.indicated_by_partner_id)
     indicacoes.conferir_cnpj_livre(db, dados.cnpj)
+    if dados.indicated_by_partner_id and not dados.origin:
+        dados = dados.model_copy(update={"origin": listas.ORIGEM_HUNTER})
     p = Partner(**dados.model_dump(), stage="potencial", position=0, created_by_id=user.id)
     db.add(p)
     db.flush()

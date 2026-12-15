@@ -83,3 +83,33 @@ def test_segmento_antigo_em_texto_continua_ate_mexer(client, db, admin_headers):
     assert r.json()["company_segment"] == "texto antigo"
     assert client.put(f"{URL}/{op.id}", json={"company_segment": "outro texto"},
                       headers=admin_headers).status_code == 422
+
+
+# ─── Parceiro: Tipo, Origem, Região e Setores em que atua ───────────────────
+
+from app.services.parcerias.listas import ORIGEM_HUNTER  # noqa: E402
+
+URL_P = "/api/v1/parcerias/parceiros"
+
+
+def test_campos_do_parceiro_so_aceitam_a_lista(client, db, admin_headers):
+    p = parceiro(db)
+    ok = client.put(f"{URL_P}/{p.id}", json={
+        "partner_type": "Integrador", "origin": "Evento",
+        "region": "sc,pr", "segment": "Mineração | Frigoríficos",
+    }, headers=admin_headers)
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["region"] == "PR,SC"
+    assert ok.json()["segment"] == "Frigoríficos | Mineração"
+    for campo, valor in (("partner_type", "teste"), ("origin", "sgfsaffsf"),
+                         ("region", "dbgdsgdsg"), ("segment", "sgfsafsagf")):
+        assert client.put(f"{URL_P}/{p.id}", json={campo: valor}, headers=admin_headers).status_code == 422, campo
+
+
+def test_empresa_indicada_por_hunter_ganha_a_origem(client, db, admin_headers):
+    from tests.unit.apoio_parcerias import hunter
+    h, _ = hunter(db)
+    r = client.post(URL_P, json={"name": "Dmap", "cnpj": "11222333000181", "indicated_by_partner_id": h.id},
+                    headers=admin_headers)
+    assert r.status_code == 201, r.text
+    assert r.json()["origin"] == ORIGEM_HUNTER
