@@ -44,12 +44,11 @@ export default function MultiSelecao({ valores, opcoes, onChange, placeholder = 
       </button>
       {aberto && !disabled && (
         <div className="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
-          {valores.length > 0 && (
-            <button type="button" onClick={() => onChange([])}
-              className="w-full px-4 py-1.5 text-left text-xs text-slate-500 hover:bg-gray-100 dark:hover:bg-slate-800">
-              Limpar
-            </button>
-          )}
+          {/* Sempre no lugar (apagado sem seleção): a lista não "pula" ao marcar a primeira opção. */}
+          <button type="button" onClick={() => onChange([])} disabled={valores.length === 0}
+            className="w-full px-4 py-1.5 text-left text-xs text-slate-500 enabled:hover:bg-gray-100 disabled:cursor-default disabled:opacity-40 dark:enabled:hover:bg-slate-800">
+            Limpar{valores.length > 0 ? ` (${valores.length})` : ""}
+          </button>
           {opcoes.map((o) => (
             <button key={o.value} type="button" onClick={() => alternar(o.value)}
               className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-slate-900 hover:bg-gray-100 dark:text-white dark:hover:bg-slate-800">
