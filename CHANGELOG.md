@@ -5,6 +5,14 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.11.44] — 15/12/2026
+
+### Corrigido
+- **Parcerias — listas cortadas:** nos formulários de parceiro e oportunidade (modais e cards), a lista
+  aberta não é mais cortada pela borda do modal ou do painel: fica por cima da tela e abre para cima
+  quando falta espaço embaixo. Vale para as listas comuns e para Região/Setores.
+- **Região e Setores com mais de 3 itens:** passar o mouse em "N selecionados" mostra quais são.
+
 ## [1.11.43] — 15/12/2026
 
 ### Alterado

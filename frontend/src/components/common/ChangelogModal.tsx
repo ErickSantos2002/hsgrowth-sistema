@@ -25,6 +25,20 @@ interface ChangelogVersion {
  */
 const CHANGELOG: ChangelogVersion[] = [
   {
+    version: "1.11.44",
+    date: "15/12/2026",
+    entries: [
+      {
+        type: "fix",
+        text: "Parcerias: as listas dos cadastros de parceiro e oportunidade não ficam mais cortadas na borda do modal ou do card.",
+      },
+      {
+        type: "fix",
+        text: "Região e Setores: passar o mouse em \"N selecionados\" mostra quais são.",
+      },
+    ],
+  },
+  {
     version: "1.11.43",
     date: "15/12/2026",
     entries: [
