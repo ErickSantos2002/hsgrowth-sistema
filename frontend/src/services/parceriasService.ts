@@ -530,6 +530,8 @@ export interface DashHS extends DashSecoes {
   visao: "hs"; vendas: DashVendas;
   ranking_empresas: DashRankingEmpresa[]; ranking_hunters: DashRankingHunter[];
   paradas: DashCarteiraItem[]; comissoes: DashComissoes; riscos: DashRiscosHS;
+  /** Klose, Regra 2: empresas Ativas (aceitaram os termos) e Ativadas (já usaram o canal), hoje. */
+  situacoes?: Record<string, number>;
 }
 export type DashboardParcerias = DashVendedor | DashEmpresa | DashHunter | DashHS;
 export interface DashFiltroItem { id: number; nome: string }
