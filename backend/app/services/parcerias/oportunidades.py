@@ -140,8 +140,8 @@ def criar(db: Session, user: User, dados: OportunidadeCreate) -> PartnerOpportun
             raise _422("Escolha o parceiro da oportunidade.")
         partner_id = acesso.buscar_parceiro(db, user, dados.partner_id).id
     dono = db.query(Partner).filter(Partner.id == partner_id).first()
-    if not dono or dono.is_deleted or dono.stage == "bloqueado":
-        raise _422("Parceiro bloqueado não registra oportunidade.")
+    if not dono or dono.is_deleted or dono.stage in ("bloqueado", "perdido"):
+        raise _422("Parceiro bloqueado ou perdido não registra oportunidade.")
     _conferir_vendedor(db, partner_id, dados.seller_member_id)
     # Semáforo de novo no servidor (não conta no limite nem entra no histórico).
     s = semaforo.situacao(db, dados.cnpj)

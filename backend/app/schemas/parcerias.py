@@ -124,6 +124,13 @@ class EtapaOut(BaseModel):
 class EtapasResponse(BaseModel):
     aquisicao: List[EtapaOut]
     oportunidades: List[EtapaOut]
+    motivos_perda_parceiro: List[str] = []
+
+
+class PerdaParceiroRequest(BaseModel):
+    """Marcar o parceiro como Perdido (só a gestão)."""
+    motivo: str = Field(..., max_length=255)
+    detalhe: Optional[str] = Field(None, max_length=2000)
 
 
 class MoverRequest(BaseModel):

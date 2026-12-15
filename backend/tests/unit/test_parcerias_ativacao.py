@@ -77,3 +77,42 @@ def test_bloqueado_guarda_a_evidencia_e_volta_ativado(client, db, admin_headers)
     assert db.query(Partner).get(p.id).stage == "bloqueado"
     volta = client.post(f"{URL}/parceiros/{p.id}/desbloquear", headers=admin_headers)
     assert volta.json()["stage"] == "ativado"
+
+
+def test_gestao_marca_perdido_com_motivo_e_reabre(client, db, admin_headers):
+    p = parceiro(db, stage="potencial", terms_accepted_at=None)
+    sem_motivo = client.post(f"{URL}/parceiros/{p.id}/perder", json={"motivo": ""}, headers=admin_headers)
+    assert sem_motivo.status_code == 422
+    r = client.post(f"{URL}/parceiros/{p.id}/perder",
+                    json={"motivo": "Sem interesse", "detalhe": "Não quer revender"}, headers=admin_headers)
+    assert r.status_code == 200, r.text
+    assert (r.json()["stage"], r.json()["loss_reason"]) == ("perdido", "Sem interesse")
+    assert client.post(f"{URL}/parceiros/{p.id}/perder", json={"motivo": "Outro"},
+                       headers=admin_headers).status_code == 422
+
+    volta = client.post(f"{URL}/parceiros/{p.id}/reabrir", headers=admin_headers)
+    assert volta.status_code == 200
+    assert volta.json()["stage"] == "potencial" and volta.json()["loss_reason"] is None
+    assert client.post(f"{URL}/parceiros/{p.id}/reabrir", headers=admin_headers).status_code == 422
+
+
+def test_so_gestao_marca_perdido(client, db):
+    p = parceiro(db)
+    h = headers(usuario(db, "partner", "dono@dmap.com", p))
+    assert client.post(f"{URL}/parceiros/{p.id}/perder", json={"motivo": "Sem interesse"}, headers=h).status_code == 403
+
+
+def test_perdido_nao_registra_oportunidade(client, db, admin_headers):
+    p = parceiro(db, stage="perdido")
+    r = client.post(f"{URL}/oportunidades", json={
+        "partner_id": p.id, "title": "X", "deal_type": "Nova Venda", "sector": "Frigoríficos",
+        "relationship_type": "Prospect", "context": "x", "cnpj": "11222333000181", "company_name": "A",
+        "company_city": "Chapecó", "company_state": "SC", "contact_name": "Ana Souza",
+        "contact_email": "ana@a.com", "contact_phone": "(49) 98888-7777"}, headers=admin_headers)
+    assert r.status_code == 422
+    assert r.json()["detail"] == "Parceiro bloqueado ou perdido não registra oportunidade."
+
+
+def test_etapas_trazem_motivos_de_perda(client, admin_headers):
+    r = client.get(f"{URL}/etapas", headers=admin_headers).json()
+    assert r["motivos_perda_parceiro"] == ["Sem interesse", "Não assinou os termos", "Sem perfil", "Outro"]
