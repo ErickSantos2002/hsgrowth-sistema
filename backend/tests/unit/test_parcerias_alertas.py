@@ -241,3 +241,42 @@ class TestConvite:
     def test_job_soma_os_dois(self, db, emails):
         _convidada(db, 23)
         assert alertas.avisar_parcerias(db, AGORA) == 1
+
+
+# ─── Ativo sem uso (Klose, Regra 2) ─────────────────────────────────────────
+
+def _ativa(db, ha_dias: int, com_responsavel=True):
+    hs = usuario(db, "salesperson", "resp2@hs.com") if com_responsavel else None
+    p = parceiro(db, "Ativa", stage="ativo", terms_accepted_at=AGORA - timedelta(days=ha_dias),
+                 hs_owner_id=hs.id if hs else None)
+    return p, hs
+
+
+class TestAtivoSemUso:
+
+    def test_dia_29_nao_avisa(self, db, emails):
+        _ativa(db, 29)
+        assert alertas.avisar_ativos_sem_uso(db, AGORA) == 0
+
+    def test_dia_30_avisa_uma_vez(self, db, emails):
+        _, hs = _ativa(db, 30)
+        assert alertas.avisar_ativos_sem_uso(db, AGORA) == 1
+        assert alertas.avisar_ativos_sem_uso(db, AGORA + D) == 0
+        [a] = avisos(db, hs.id, "parcerias_convite")
+        assert a.title == "Parceiro ativo há 30 dias sem oportunidade"
+
+    def test_sem_responsavel_avisa_os_admins(self, db, emails, test_admin_user):
+        _ativa(db, 30, com_responsavel=False)
+        assert alertas.avisar_ativos_sem_uso(db, AGORA) >= 1
+        assert avisos(db, test_admin_user.id, "parcerias_convite")
+
+    def test_com_oportunidade_nao_avisa(self, db, emails):
+        p, _ = _ativa(db, 30)
+        oportunidade(db, p)
+        assert alertas.avisar_ativos_sem_uso(db, AGORA) == 0
+
+    def test_ativado_nao_avisa(self, db, emails):
+        p, _ = _ativa(db, 30)
+        p.stage = "ativado"
+        db.commit()
+        assert alertas.avisar_ativos_sem_uso(db, AGORA) == 0
