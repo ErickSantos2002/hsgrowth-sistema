@@ -308,7 +308,7 @@ export default function ParceiroDetalhe() {
               {(gestao || !meuCard) && (
               <FormField label="Indicado por">
                 {gestao && !ehHunterCard ? (
-                  <SelectMenu
+                  <SelectMenu flutuante
                     value={form.indicated_by_partner_id ? String(form.indicated_by_partner_id) : ""}
                     placeholder="Ninguém"
                     options={[
@@ -361,7 +361,7 @@ export default function ParceiroDetalhe() {
               )}
               <FormField label="Responsável H&S">
                 {gestao ? (
-                  <SelectMenu
+                  <SelectMenu flutuante
                     value={form.hs_owner_id ? String(form.hs_owner_id) : ""}
                     placeholder="Escolha"
                     options={usuariosHs}
@@ -372,7 +372,7 @@ export default function ParceiroDetalhe() {
                 )}
               </FormField>
               <FormField label="Status de qualificação">
-                <SelectMenu
+                <SelectMenu flutuante
                   value={form.qualification_status ?? ""}
                   placeholder={gestao ? "Escolha" : "Não informado"}
                   disabled={!gestao}

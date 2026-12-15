@@ -25,12 +25,12 @@ export default function CamposDeListaDoParceiro({ form, setForm, salvo, disabled
   return (
     <>
       <FormField label="Tipo de parceiro">
-        <SelectMenu value={form.partner_type ?? ""} disabled={disabled} placeholder="Escolha"
+        <SelectMenu flutuante value={form.partner_type ?? ""} disabled={disabled} placeholder="Escolha"
           options={[{ value: "", label: "Nenhum" }, ...opcoesComAntigo(TIPOS_DE_PARCEIRO, salvo?.partner_type)]}
           onChange={(v) => setForm({ ...form, partner_type: v })} />
       </FormField>
       <FormField label="Origem do parceiro">
-        <SelectMenu value={form.origin ?? ""} disabled={disabled} placeholder="Escolha"
+        <SelectMenu flutuante value={form.origin ?? ""} disabled={disabled} placeholder="Escolha"
           options={[{ value: "", label: "Nenhuma" }, ...opcoesComAntigo(ORIGENS_DO_PARCEIRO, salvo?.origin)]}
           onChange={(v) => setForm({ ...form, origin: v })} />
       </FormField>

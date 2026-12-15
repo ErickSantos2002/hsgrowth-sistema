@@ -180,7 +180,7 @@ export default function NovoParceiroModal({ isOpen, onClose, onCriado, onHunterC
             <CamposDeListaDoParceiro form={form} setForm={setForm} />
             <FormField label="Chave PIX"><Input {...campo("pix_key")} maxLength={140} /></FormField>
             <FormField label="Indicado por" hint="Opcional. Hunters não bloqueados.">
-              <SelectMenu
+              <SelectMenu flutuante
                 value={form.indicated_by_partner_id ? String(form.indicated_by_partner_id) : ""}
                 placeholder="Ninguém"
                 options={[
@@ -191,7 +191,7 @@ export default function NovoParceiroModal({ isOpen, onClose, onCriado, onHunterC
               />
             </FormField>
             <FormField label="Responsável H&S" hint="Opcional. Quem treina e faz o onboarding.">
-              <SelectMenu value={form.hs_owner_id ? String(form.hs_owner_id) : ""} placeholder="Nenhum"
+              <SelectMenu flutuante value={form.hs_owner_id ? String(form.hs_owner_id) : ""} placeholder="Nenhum"
                 options={usuariosHs} onChange={(v) => setForm({ ...form, hs_owner_id: v ? Number(v) : null })} />
             </FormField>
             <p className="text-xs text-slate-500 sm:col-span-2 dark:text-slate-400">
