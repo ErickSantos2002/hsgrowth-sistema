@@ -5,7 +5,9 @@ Cruza o CNPJ com os cards de Vendas (pelo cliente vinculado) e com as
 oportunidades de todos os parceiros, seguindo a Aba 2 do documento:
 negociação aberta e protegida (regras 1, 4 e 5), compra nos últimos 30 dias
 (regra 2), perda nos últimos 90 dias (regra 6) e outra unidade da mesma
-empresa (regra 8). Serviço não entra.
+empresa (regra 8). Serviço não entra. Desde a Entrega C (Klose, 09/12/2026), o
+registro aberto e parado (sem proteção) também bloqueia, com o motivo "parado":
+quem quiser cadastrar pede liberação à H&S.
 """
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
@@ -31,12 +33,13 @@ from app.services.parcerias.regras_cnpj import regras as regras_do_banco
 # (regras_cnpj, tabela cnpj_rules_config); 0 dias desliga a regra.
 
 # Entre vermelhos, a mensagem segue esta ordem.
-ORDEM_VERMELHOS = ("em_negociacao", "compra_recente", "perdida_recente")
+ORDEM_VERMELHOS = ("em_negociacao", "compra_recente", "perdida_recente", "parado")
 MOTIVOS = {
     "livre": "Livre",
     "em_negociacao": "Em negociação",
     "compra_recente": "Compra recente",
     "perdida_recente": "Perdida há pouco",
+    "parado": "Parado",
     "outra_unidade": "Outra unidade",
 }
 
@@ -85,7 +88,10 @@ def motivo_do_registro(agora: datetime, aberto: bool, protegido_: bool = False,
                        regras: Regras = PADRAO) -> Optional[Tuple[str, Optional[date]]]:
     """O que o registro bloqueia (motivo e data em que libera), ou None se não bloqueia."""
     if aberto:
-        return ("em_negociacao", None) if protegido_ else None
+        if protegido_:
+            return ("em_negociacao", None)
+        # Aberto e parado (Klose, 09/12/2026): bloqueia até a H&S liberar. Proteção 0 = regra desligada.
+        return ("parado", None) if regras.protecao > 0 else None
     if ganho_em is not None:
         libera = _naive(ganho_em) + timedelta(days=regras.compra)
         return ("compra_recente", libera.date()) if libera > agora else None
@@ -111,6 +117,8 @@ class Registro:
     desde: datetime
     # Card de Vendas: responsável e SDR (o card do próprio vendedor não o bloqueia).
     donos: Tuple[int, ...] = ()
+    # Último movimento (atividade, anotação, troca de etapa ou criação): "sem movimentação desde".
+    ultimo_movimento: Optional[datetime] = None
 
 
 @dataclass
@@ -129,6 +137,7 @@ def _frase(motivo: str, libera_em: Optional[date]) -> str:
         "em_negociacao": "Esta empresa já está em negociação.",
         "compra_recente": f"Cliente com compra recente. Disponível a partir de {data}.",
         "perdida_recente": f"Negociação encerrada há pouco. Disponível a partir de {data}.",
+        "parado": "Existe um registro parado com esta empresa. Para cadastrar, peça liberação à H&S.",
         "outra_unidade": "Outra unidade desta empresa já está com a H&S ou com um parceiro. O cadastro entra para análise da H&S.",
     }[motivo]
 
@@ -139,11 +148,16 @@ def juntar(cnpj: str, registros: List[Registro]) -> Situacao:
     if mesmos:
         motivo = min((r.motivo for r in mesmos), key=ORDEM_VERMELHOS.index)
         datas = [r.libera_em for r in mesmos if r.libera_em]
-        libera = None if motivo == "em_negociacao" or not datas else max(datas)
+        libera = None if motivo in ("em_negociacao", "parado") or not datas else max(datas)
         return Situacao("vermelho", motivo, libera, _frase(motivo, libera), registros)
     if registros:
         return Situacao("amarelo", "outra_unidade", None, _frase("outra_unidade", None), registros)
     return Situacao("verde", "livre", None, _frase("livre", None), [])
+
+
+def _mais_recente(datas) -> Optional[datetime]:
+    datas = [_naive(d) for d in datas if d is not None]
+    return max(datas) if datas else None
 
 
 # ─── Consultas no banco ──────────────────────────────────────────────────────
@@ -212,6 +226,7 @@ def _cards(db: Session, raiz: str, agora: datetime, regras: Regras = PADRAO) -> 
                 cnpj=documento, motivo=resultado[0], libera_em=resultado[1],
                 parceiro_id=None, parceiro=None, desde=card.created_at,
                 donos=tuple(i for i in (card.assigned_to_id, card.sdr_id) if i),
+                ultimo_movimento=_mais_recente(movimentos.get(card.id, []) + [card.created_at]),
             ))
     return registros
 
@@ -257,6 +272,7 @@ def _oportunidades(db: Session, raiz: str, agora: datetime,
                 responsavel=o.seller.name if o.seller else None,
                 cnpj=o.cnpj, motivo=resultado[0], libera_em=resultado[1],
                 parceiro_id=o.partner_id, parceiro=nome, desde=o.created_at,
+                ultimo_movimento=_mais_recente([o.last_activity_at, o.created_at]),
             ))
     return registros
 
@@ -287,7 +303,7 @@ def protecao_de_vendas(db: Session, cnpj: str, user_id: int, ignorar_card_id: Op
                        agora: Optional[datetime] = None, regras: Optional[Regras] = None) -> List[Registro]:
     """
     Cards de Vendas de OUTRO vendedor que seguram exatamente este CNPJ (negociação,
-    compra recente ou perda recente). O card de origem (vincular, reabrir, clonar)
+    compra recente, perda recente ou parado). O card de origem (vincular, reabrir, clonar)
     não conta, nem o card em que o usuário é o responsável ou o SDR, nem o card cujos
     donos são todos da dupla do card de origem (quem já trabalhava o card junto).
     """

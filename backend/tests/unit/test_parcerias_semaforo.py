@@ -60,7 +60,7 @@ def test_aceita_datas_com_fuso():
 
 def test_motivo_do_registro():
     assert motivo_do_registro(AGORA, aberto=True, protegido_=True) == ("em_negociacao", None)
-    assert motivo_do_registro(AGORA, aberto=True, protegido_=False) is None
+    assert motivo_do_registro(AGORA, aberto=True, protegido_=False) == ("parado", None)
     assert motivo_do_registro(AGORA, aberto=False, ganho_em=dias(10)) == ("compra_recente", date(2026, 11, 23))
     assert motivo_do_registro(AGORA, aberto=False, ganho_em=dias(31)) is None
     assert motivo_do_registro(AGORA, aberto=False, perdido_em=dias(30)) == ("perdida_recente", date(2027, 1, 2))
@@ -120,7 +120,7 @@ def test_card_de_vendas_novo_bloqueia(db):
     assert r.tipo == "card" and r.onde == "Prospecção · Lead Novo"
 
 
-def test_card_parado_libera_e_tarefa_futura_protege(db):
+def test_card_parado_bloqueia_como_parado_e_tarefa_futura_protege(db):
     v = vendas(db)
     card = card_de_vendas(db, v.lead_novo, criado_ha=30)
     atrasada = CardTask(card_id=card.id, title="Ligar", due_date=dias_reais(-12))
@@ -128,11 +128,12 @@ def test_card_parado_libera_e_tarefa_futura_protege(db):
     db.commit()
     atrasada.created_at = dias_reais(-30)
     db.commit()
-    assert situacao(db, CNPJ_A).resultado == "verde"
+    s = situacao(db, CNPJ_A)
+    assert (s.resultado, s.motivo) == ("vermelho", "parado")
 
     db.add(CardTask(card_id=card.id, title="Visita", due_date=dias_reais(+60)))
     db.commit()
-    assert situacao(db, CNPJ_A).resultado == "vermelho"
+    assert situacao(db, CNPJ_A).motivo == "em_negociacao"
 
 
 def test_anotacao_recente_protege(db):
@@ -155,7 +156,8 @@ def test_tarefa_cancelada_nao_protege(db):
     tarefa.created_at = dias_reais(-30)
     db.commit()
 
-    assert situacao(db, CNPJ_A).resultado == "verde"
+    # Sem proteção: o card aberto fica "parado" (não "em negociação").
+    assert situacao(db, CNPJ_A).motivo == "parado"
 
 
 def test_ganho_e_perdido_de_vendas(db):
@@ -199,12 +201,12 @@ def test_oportunidade_parada_com_atividade_futura(db):
     op = oportunidade(db, p, last_activity_at=dias_reais(-20))
     op.created_at = dias_reais(-20)
     db.commit()
-    assert situacao(db, CNPJ_A).resultado == "verde"
+    assert situacao(db, CNPJ_A).motivo == "parado"
 
     db.add(PartnerActivity(opportunity_id=op.id, category="atividade", title="Visita",
                            due_date=dias_reais(+30)))
     db.commit()
-    assert situacao(db, CNPJ_A).resultado == "vermelho"
+    assert situacao(db, CNPJ_A).motivo == "em_negociacao"
 
 
 def test_oportunidade_ganha_recente(db):
