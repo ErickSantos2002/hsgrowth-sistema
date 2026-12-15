@@ -61,8 +61,8 @@ export const PERFIS_DO_PARCEIRO = ["partner", "partner_member", "hunter"];
 /** Quem indica empresas ao Programa. */
 export const PERFIS_QUE_INDICAM = ["partner", "hunter"];
 export const PERFIS_GESTAO = ["admin", "manager"];
-/** Aba Liberações da Consulta de CNPJ: vendedor e SDR pedem, admin e gerente decidem. */
-export const PERFIS_LIBERACAO_CNPJ = ["admin", "manager", "salesperson", "sdr"];
+/** Aba Liberações da Consulta de CNPJ: vendedor, SDR e parceiro pedem; admin e gerente decidem. */
+export const PERFIS_LIBERACAO_CNPJ = ["admin", "manager", "salesperson", "sdr", "partner", "partner_member", "hunter"];
 /** Disparado quando a contagem de pedidos pendentes muda (o menu recarrega o número). */
 export const EVENTO_LIBERACOES = "liberacoes-cnpj-mudou";
 /** Veem a página de Comissões (parceiro e hunter só as próprias; gestão e Financeiro, tudo). */
@@ -121,7 +121,7 @@ export const SEMAFORO_LABEL: Record<string, string> = {
 
 export const MOTIVO_SEMAFORO: Record<string, string> = {
   livre: "Livre", em_negociacao: "Em negociação", compra_recente: "Compra recente",
-  perdida_recente: "Perdida há pouco", outra_unidade: "Outra unidade",
+  perdida_recente: "Perdida há pouco", parado: "Parado", outra_unidade: "Outra unidade",
 };
 
 export const COMISSAO_TIPO_LABEL: Record<string, string> = {

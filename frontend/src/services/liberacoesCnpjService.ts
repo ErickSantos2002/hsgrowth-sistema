@@ -1,13 +1,15 @@
 import api from "./api";
 
 /**
- * Pedidos de liberação de CNPJ em Vendas (1.11.32).
- * Vendedor e SDR pedem; admin e gerente liberam ou recusam.
+ * Pedidos de liberação de CNPJ em Vendas (1.11.32) e do parceiro (Entrega C).
+ * Vendedor, SDR e parceiro pedem; admin e gerente liberam ou recusam.
  * Backend: app/api/v1/endpoints/liberacoes_cnpj.py.
  */
 const BASE = "/api/v1/parcerias/liberacoes-cnpj";
 
-export type TipoDeLiberacao = "criar_card" | "vincular_empresa" | "reabrir_card" | "clonar_card";
+export type TipoDeLiberacao = "criar_card" | "vincular_empresa" | "reabrir_card" | "clonar_card" | "criar_oportunidade";
+/** Filtro da gestão: pedidos de Vendas ou de Parceiros. */
+export type OrigemDaLiberacao = "vendas" | "parceiros";
 export type SituacaoDaLiberacao = "pendente" | "liberado" | "recusado" | "cancelado";
 
 /** Nome do tipo na lista ("Criar card") e na frase da decisão ("pediu para criar um card da empresa X"). */
@@ -16,14 +18,15 @@ export const TIPOS_DE_LIBERACAO: Record<TipoDeLiberacao, { nome: string; acao: s
   vincular_empresa: { nome: "Vincular ao card", acao: "vincular ao card dele a empresa" },
   reabrir_card: { nome: "Reabrir card perdido", acao: "resgatar um card perdido da empresa" },
   clonar_card: { nome: "Clonar card", acao: "clonar um card da empresa" },
+  criar_oportunidade: { nome: "Criar oportunidade", acao: "cadastrar uma oportunidade de parceiro da empresa" },
 };
 
 export interface PedidoDeLiberacao {
   kind: TipoDeLiberacao;
-  /** Reabrir e clonar: o backend usa a empresa do card de origem. */
-  client_id: number;
+  /** Reabrir e clonar: o backend usa a empresa do card de origem. Oportunidade de parceiro: sem empresa (o CNPJ vai no payload). */
+  client_id?: number;
   reason: string;
-  /** criar_card: os dados do card. reabrir_card: título e detalhamento do canal. */
+  /** criar_card: os dados do card. reabrir_card: título e detalhamento do canal. criar_oportunidade: a oportunidade. */
   payload?: Record<string, unknown>;
   /** vincular_empresa: o card dela. reabrir_card/clonar_card: o card de origem. */
   card_id?: number;
@@ -47,6 +50,10 @@ export interface Liberacao {
   decided_at: string | null;
   decision_note: string | null;
   created_at: string;
+  /** criar_oportunidade: o parceiro e, depois de liberado, a oportunidade criada. */
+  partner_id?: number | null;
+  opportunity_id?: number | null;
+  parceiro?: string | null;
 }
 
 /** Uma página da lista (1.11.33). O backend manda 10 por página. */
@@ -61,8 +68,8 @@ const liberacoesCnpjService = {
   async pedir(dados: PedidoDeLiberacao) {
     return (await api.post<Liberacao>(BASE, dados)).data;
   },
-  async listar(situacao: SituacaoDaLiberacao | undefined, pagina: number) {
-    const params = situacao ? { situacao, pagina } : { pagina };
+  async listar(situacao: SituacaoDaLiberacao | undefined, pagina: number, origem?: OrigemDaLiberacao) {
+    const params = { pagina, ...(situacao ? { situacao } : {}), ...(origem ? { origem } : {}) };
     return (await api.get<PaginaDeLiberacoes>(BASE, { params })).data;
   },
   async contarPendentes() {
