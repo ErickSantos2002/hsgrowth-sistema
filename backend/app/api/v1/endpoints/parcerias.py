@@ -20,6 +20,7 @@ from app.schemas.parcerias import (
     CalibracaoCreate,
     CalibracaoResponse,
     CalibracoesDaOportunidadeResponse,
+    DadosCnpjResponse,
     ComissaoConfigResponse,
     ComissaoConfigUpdate,
     ComissaoResponse,
@@ -66,8 +67,10 @@ from app.schemas.parcerias import (
     TermosResponse,
 )
 from app.schemas.acessos import ConviteRequest, ConviteResponse
-from app.services import tokens_de_acesso
+from app.services import cnpj_lookup_service, tokens_de_acesso
 from app.services.parcerias import acesso, atividades, bloqueio, comissoes, dashboard, hunters, indicacoes, oportunidades, parceiros, respostas, termos
+from app.services.parcerias import cnae_setor
+from app.services.parcerias.cnpj import normalizar_cnpj
 from app.services.parcerias.etapas import ETAPAS_AQUISICAO, ETAPAS_OPORTUNIDADE
 
 router = APIRouter()
@@ -78,6 +81,30 @@ def etapas_dos_boards():
     return EtapasResponse(
         aquisicao=[EtapaOut(codigo=e.codigo, nome=e.nome) for e in ETAPAS_AQUISICAO],
         oportunidades=[EtapaOut(codigo=e.codigo, nome=e.nome) for e in ETAPAS_OPORTUNIDADE],
+    )
+
+
+# ─── Dados da empresa pelo CNPJ ──────────────────────────────────────────────
+
+@router.get("/cnpj/{cnpj}/dados", response_model=DadosCnpjResponse, summary="Dados da empresa pelo CNPJ")
+async def dados_do_cnpj(cnpj: str, current_user: User = Depends(get_current_active_user)):
+    """Busca na Receita (BrasilAPI e reservas) para preencher a empresa. O parceiro não acessa /clients."""
+    numero = normalizar_cnpj(cnpj)
+    if len(numero) != 14:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "CNPJ inválido.")
+    try:
+        # Pelo módulo (não importar a função), para o teste conseguir trocá-la.
+        d = await cnpj_lookup_service.consultar_cnpj(numero)
+    except cnpj_lookup_service.CnpjNaoEncontrado:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "CNPJ não encontrado na Receita.")
+    except cnpj_lookup_service.ConsultaIndisponivel:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Consulta da Receita fora do ar. Preencha à mão.")
+    uf = (d.get("uf") or "").strip().upper() or None
+    return DadosCnpjResponse(
+        cnpj=numero, razao_social=d.get("razao_social") or None, nome_fantasia=d.get("nome_fantasia") or None,
+        cidade=d.get("municipio") or None, uf=uf, cnae=cnae_setor.codigo_cnae(d.get("cnae_fiscal")),
+        cnae_descricao=d.get("cnae_fiscal_descricao") or None,
+        setor_sugerido=cnae_setor.setor_do_cnae(d.get("cnae_fiscal")), fonte=d.get("fonte"),
     )
 
 

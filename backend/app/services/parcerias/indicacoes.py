@@ -8,7 +8,7 @@ from app.models.partner import Partner
 from app.models.user import User
 from app.schemas.parcerias import IndicacaoCreate
 from app.services import criacao_de_login
-from app.services.parcerias import acesso, atividades
+from app.services.parcerias import acesso, atividades, listas
 
 MENSAGEM_CNPJ_REPETIDO = "Este CNPJ já está no Programa de Parceiros."
 
@@ -48,7 +48,7 @@ def indicar(db: Session, user: User, dados: IndicacaoCreate) -> criacao_de_login
         name=dados.name, cnpj=dados.cnpj, kind="empresa", stage="convidado", position=0,
         main_contact_name=dados.main_contact_name, main_contact_email=dados.main_contact_email,
         main_contact_phone=dados.main_contact_phone, pix_key=dados.pix_key,
-        indicated_by_partner_id=indicador_id, created_by_id=user.id,
+        indicated_by_partner_id=indicador_id, created_by_id=user.id, origin=listas.ORIGEM_HUNTER,
     )
     db.add(p)
     db.flush()  # sem commit: se o login for recusado, nada fica gravado

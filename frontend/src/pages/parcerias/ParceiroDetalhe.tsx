@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft, Ban, Building2, CheckCircle2, ClipboardCheck, FileSignature, KeyRound, ShieldCheck, Trello, UserCheck, UserX, Users, XCircle,
 } from "lucide-react";
@@ -8,6 +8,7 @@ import ExpandableSection from "../../components/cardDetails/ExpandableSection";
 import AbasDoCard from "../../components/parcerias/AbasDoCard";
 import ContratoDoParceiro from "../../components/parcerias/ContratoDoParceiro";
 import EtapasParceria from "../../components/parcerias/EtapasParceria";
+import CamposDeListaDoParceiro from "../../components/parcerias/CamposDeListaDoParceiro";
 import { errosDoForm, paraTela, propsDeTexto } from "../../components/parcerias/campos";
 import FormularioDeAcesso, { type DadosDoAcesso } from "../../components/acessos/FormularioDeAcesso";
 import StatusDoAcesso from "../../components/acessos/StatusDoAcesso";
@@ -19,7 +20,7 @@ import { maskCPF } from "../../utils/formatters";
 import userService from "../../services/userService";
 import { EVIDENCIA_LABEL, PERFIS_DO_PARCEIRO, PERFIS_GESTAO, PERFIS_QUE_EDITAM, PERFIS_RESPONSAVEL_HS, QUALIFICACAO_OPCOES } from "../../constants/parcerias";
 import parceriasService, {
-  Acesso, Etapa, Hunter, Membro, Parceiro, ParceiroForm, mensagemDeErro,
+  Acesso, Etapa, Hunter, Membro, Oportunidade, Parceiro, ParceiroForm, mensagemDeErro,
 } from "../../services/parceriasService";
 
 const CAMPOS_TEXTO: { nome: keyof ParceiroForm; label: string }[] = [
@@ -28,10 +29,6 @@ const CAMPOS_TEXTO: { nome: keyof ParceiroForm; label: string }[] = [
   { nome: "main_contact_name", label: "Nome do contato principal" },
   { nome: "main_contact_phone", label: "Telefone do contato" },
   { nome: "main_contact_email", label: "E-mail do contato" },
-  { nome: "partner_type", label: "Tipo de parceiro" },
-  { nome: "origin", label: "Origem do parceiro" },
-  { nome: "segment", label: "Segmento" },
-  { nome: "region", label: "Região" },
 ];
 
 /** O parceiro como fica no formulário (CNPJ e telefone com máscara, vazio como ""). */
@@ -70,6 +67,9 @@ export default function ParceiroDetalhe() {
   const [usuariosHs, setUsuariosHs] = useState<{ value: string; label: string }[]>([]);
   const [novoMembro, setNovoMembro] = useState({ name: "", email: "", phone: "" });
   const [darAcessoA, setDarAcessoA] = useState<number | null>(null);
+  // Aba Oportunidades: o contador clicado abre a lista daquela etapa (carregada uma vez só).
+  const [etapaAberta, setEtapaAberta] = useState<string | null>(null);
+  const [ops, setOps] = useState<Oportunidade[] | null>(null);
 
   const preencher = (p: Parceiro) => {
     setParceiro(p);
@@ -130,6 +130,16 @@ export default function ParceiroDetalhe() {
       showSuccess("Parceiro salvo.");
     } catch (err) {
       showError(mensagemDeErro(err, "Erro ao salvar o parceiro."));
+    }
+  };
+
+  const abrirEtapa = (codigo: string) => {
+    setEtapaAberta(etapaAberta === codigo ? null : codigo);
+    if (ops === null) {
+      parceriasService.listarOportunidades(id).then(setOps).catch((err) => {
+        showError(mensagemDeErro(err, "Erro ao carregar as oportunidades."));
+        setEtapaAberta(null);
+      });
     }
   };
 
@@ -335,6 +345,7 @@ export default function ParceiroDetalhe() {
                   />
                 </FormField>
               ))}
+              <CamposDeListaDoParceiro form={form} setForm={setForm} salvo={parceiro} disabled={!podeEditar} />
               {podeEditar && <Button onClick={salvar} fullWidth disabled={!form.name?.trim() || temErro(erros)}>Salvar</Button>}
             </div>
           </ExpandableSection>
@@ -497,16 +508,21 @@ export default function ParceiroDetalhe() {
                         ? "border-t-red-500 dark:border-t-red-500 text-red-600 dark:text-red-400"
                         : "border-t-blue-500 dark:border-t-blue-500 text-blue-600 dark:text-blue-400";
                     return (
-                      <div
+                      <button
+                        type="button"
                         key={e.codigo}
-                        className={`rounded-lg border border-t-4 border-gray-200 bg-white px-3 py-3 text-center dark:border-slate-700/50 dark:bg-slate-800/30 ${cor}`}
+                        onClick={() => abrirEtapa(e.codigo)}
+                        disabled={n === 0}
+                        title={n > 0 ? `Ver as oportunidades em ${e.nome}` : undefined}
+                        className={`rounded-lg border border-t-4 border-gray-200 bg-white px-3 py-3 text-center transition-colors enabled:hover:bg-gray-50 disabled:cursor-default dark:border-slate-700/50 dark:bg-slate-800/30 dark:enabled:hover:bg-slate-800/60 ${cor}${etapaAberta === e.codigo ? " ring-2 ring-emerald-500" : ""}`}
                       >
                         <p className={`text-2xl font-bold ${n > 0 ? "" : "text-slate-400 dark:text-slate-500"}`}>{n}</p>
-                        <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400" title={e.nome}>{e.nome}</p>
-                      </div>
+                        <p className="mt-1 text-xs leading-tight text-slate-500 dark:text-slate-400">{e.nome}</p>
+                      </button>
                     );
                   })}
                 </div>
+                {etapaAberta && <ListaDaEtapa ops={ops?.filter((o) => o.stage === etapaAberta) ?? null} />}
               </div>
             ),
           }, ...(externoAlheio || ehHunterCard ? [] : [{
@@ -515,6 +531,37 @@ export default function ParceiroDetalhe() {
           }])]}
         />
       </div>
+    </div>
+  );
+}
+
+/** Oportunidades de uma etapa, abertas pelo contador da aba Oportunidades. */
+function ListaDaEtapa({ ops }: { ops: Oportunidade[] | null }) {
+  return (
+    <div className="rounded-lg border border-gray-200 dark:border-slate-700/50">
+      {ops === null ? (
+        <p className="p-3 text-sm text-slate-400">Carregando…</p>
+      ) : ops.length === 0 ? (
+        <p className="p-3 text-sm text-slate-400">Nenhuma oportunidade que você possa abrir nesta etapa.</p>
+      ) : (
+        ops.map((o) => (
+          <Link
+            key={o.id}
+            to={`/parcerias/oportunidades/${o.id}`}
+            className="flex items-center justify-between gap-3 border-b border-gray-100 px-3 py-2 text-sm last:border-b-0 hover:bg-gray-50 dark:border-slate-700/50 dark:hover:bg-slate-800/50"
+          >
+            <span className="min-w-0">
+              <span className="block truncate font-medium text-slate-900 dark:text-white">{o.title}</span>
+              <span className="block truncate text-xs text-slate-500">
+                {o.company_name}{o.seller_name ? ` · ${o.seller_name}` : ""}
+              </span>
+            </span>
+            <span className="flex-shrink-0 text-slate-700 dark:text-slate-300">
+              {Number(o.total_value ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+            </span>
+          </Link>
+        ))
+      )}
     </div>
   );
 }

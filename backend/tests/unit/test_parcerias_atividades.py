@@ -65,7 +65,7 @@ def test_concluir_com_resultado_e_editar_registra_edicao(client, db):
 
 
 def test_alteracao_e_do_sistema(client, db, admin_headers):
-    criado = client.post(f"{URL}/parceiros", json={"name": "Dmap"}, headers=admin_headers).json()
+    criado = client.post(f"{URL}/parceiros", json={"name": "Dmap", "cnpj": "11222333000181"}, headers=admin_headers).json()
     [evento] = client.get(f"{URL}/parceiros/{criado['id']}/atividades", headers=admin_headers).json()
 
     assert evento["category"] == "alteracao"

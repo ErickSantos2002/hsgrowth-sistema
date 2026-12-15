@@ -1,4 +1,5 @@
 import api from "./api";
+import { limparDocumento } from "../utils/formatters";
 import type { ModoAcesso, StatusAcesso, ConviteResposta } from "./acessosService";
 import type { AtividadeCard, AtividadesApi } from "./serviceActivityService";
 
@@ -220,6 +221,19 @@ export interface RegistroSemaforo {
   libera_em?: string | null;
   parceiro?: string | null;
   desde: string;
+}
+
+/** Dados públicos do CNPJ (Receita) para preencher a empresa. */
+export interface DadosCnpj {
+  cnpj: string;
+  razao_social: string | null;
+  nome_fantasia: string | null;
+  cidade: string | null;
+  uf: string | null;
+  cnae: string | null;
+  cnae_descricao: string | null;
+  setor_sugerido: string | null;
+  fonte: string | null;
 }
 
 export interface ConsultaCnpj {
@@ -677,6 +691,10 @@ const parceriasService = {
   // Consulta de CNPJ (Entrega 2)
   async consultarCnpj(cnpj: string) {
     return (await api.post<ConsultaCnpj>(`${BASE}/consulta-cnpj`, { cnpj })).data;
+  },
+  /** Dados públicos do CNPJ (Receita) para preencher a empresa. Não conta no limite de consultas. */
+  async dadosDoCnpj(cnpj: string) {
+    return (await api.get<DadosCnpj>(`${BASE}/cnpj/${limparDocumento(cnpj)}/dados`)).data;
   },
   async resumoConsultas() {
     return (await api.get<ResumoConsultas>(`${BASE}/consulta-cnpj/resumo`)).data;

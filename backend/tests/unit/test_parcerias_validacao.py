@@ -13,7 +13,7 @@ NOVA = {
 
 
 def test_telefone_do_parceiro_guarda_so_numeros(client, admin_headers):
-    resposta = client.post(f"{URL}/parceiros", json={"name": "Dmap", "main_contact_phone": "(11) 99999-0000"},
+    resposta = client.post(f"{URL}/parceiros", json={"name": "Dmap", "cnpj": "11222333000181", "main_contact_phone": "(11) 99999-0000"},
                            headers=admin_headers)
 
     assert resposta.status_code == 201
@@ -42,14 +42,14 @@ def test_email_invalido_do_parceiro_e_recusado(client, admin_headers):
 
 
 def test_email_do_parceiro_vai_em_minusculas(client, admin_headers):
-    resposta = client.post(f"{URL}/parceiros", json={"name": "Dmap", "main_contact_email": " Carlos@Dmap.com.br "},
+    resposta = client.post(f"{URL}/parceiros", json={"name": "Dmap", "cnpj": "11222333000181", "main_contact_email": " Carlos@Dmap.com.br "},
                            headers=admin_headers)
 
     assert resposta.json()["main_contact_email"] == "carlos@dmap.com.br"
 
 
 def test_campo_vazio_continua_aceito(client, admin_headers):
-    resposta = client.post(f"{URL}/parceiros", json={"name": "Dmap", "main_contact_phone": "", "main_contact_email": ""},
+    resposta = client.post(f"{URL}/parceiros", json={"name": "Dmap", "cnpj": "11222333000181", "main_contact_phone": "", "main_contact_email": ""},
                            headers=admin_headers)
 
     assert resposta.status_code == 201

@@ -5,7 +5,10 @@ import parceriasService, { Hunter, HunterForm, Parceiro, ParceiroForm, mensagemD
 import type { ModoAcesso } from "../../services/acessosService";
 import FormularioDeAcesso from "../acessos/FormularioDeAcesso";
 import { maskCPF, limparDocumento } from "../../utils/formatters";
-import { emailValido, erroDoCampo, errosDoForm, mascarar, propsDeTexto } from "./campos";
+import { cnpjValido, emailValido, erroDoCampo, errosDoForm, mascarar, propsDeTexto } from "./campos";
+import userService from "../../services/userService";
+import { PERFIS_RESPONSAVEL_HS } from "../../constants/parcerias";
+import CamposDeListaDoParceiro from "./CamposDeListaDoParceiro";
 
 interface Props {
   isOpen: boolean;
@@ -18,7 +21,7 @@ interface Props {
 
 const VAZIO: ParceiroForm = {
   name: "", cnpj: "", main_contact_name: "", main_contact_phone: "", main_contact_email: "",
-  partner_type: "", origin: "", segment: "", region: "", pix_key: "", indicated_by_partner_id: null,
+  partner_type: "", origin: "", segment: "", region: "", pix_key: "", indicated_by_partner_id: null, hs_owner_id: null,
 };
 
 const HUNTER_VAZIO = { name: "", documento: "", email: "", phone: "", pix_key: "" };
@@ -52,6 +55,7 @@ export default function NovoParceiroModal({ isOpen, onClose, onCriado, onHunterC
   const [form, setForm] = useState<ParceiroForm>(VAZIO);
   const [salvando, setSalvando] = useState(false);
   const [hunters, setHunters] = useState<Hunter[]>([]);
+  const [usuariosHs, setUsuariosHs] = useState<{ value: string; label: string }[]>([]);
 
   // Hunter: pessoa (CPF) ou empresa (CNPJ); o login é criado junto, por convite ou senha inicial.
   const [h, setH] = useState(HUNTER_VAZIO);
@@ -66,10 +70,23 @@ export default function NovoParceiroModal({ isOpen, onClose, onCriado, onHunterC
     setTipoHunter("pessoa");
     setAcesso({ modo: "convite", password: "" });
     parceriasService.listarHunters().then(setHunters).catch(() => setHunters([]));
+    userService.listActive().then((usuarios) => setUsuariosHs([
+      { value: "", label: "Nenhum" },
+      ...usuarios.filter((u) => PERFIS_RESPONSAVEL_HS.includes(u.role))
+        .map((u) => ({ value: String(u.id), label: u.name })),
+    ])).catch(() => setUsuariosHs([{ value: "", label: "Nenhum" }]));
   }, [isOpen]);
 
   const campo = (nome: keyof ParceiroForm & string) => propsDeTexto(form, setForm, nome);
   const erros = errosDoForm(form);
+
+  // CNPJ completo e nome ainda vazio: traz a razão social da Receita (se falhar, segue à mão).
+  const preencherPeloCnpj = () => {
+    if (!cnpjValido(form.cnpj ?? "") || form.name?.trim()) return;
+    parceriasService.dadosDoCnpj(form.cnpj ?? "")
+      .then((d) => setForm((f) => ({ ...f, name: f.name?.trim() ? f.name : d.razao_social ?? "" })))
+      .catch(() => undefined);
+  };
 
   // Conferências do hunter, iguais às da modal de Usuários.
   const erroDocumento = !h.documento.trim()
@@ -123,7 +140,7 @@ export default function NovoParceiroModal({ isOpen, onClose, onCriado, onHunterC
   };
 
   const podeSalvar = tipo === "empresa"
-    ? !!form.name?.trim() && Object.keys(erros).length === 0
+    ? !!form.name?.trim() && cnpjValido(form.cnpj ?? "") && Object.keys(erros).length === 0
     : hunterValido;
 
   return (
@@ -150,8 +167,9 @@ export default function NovoParceiroModal({ isOpen, onClose, onCriado, onHunterC
         {tipo === "empresa" ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <FormField label="Parceiro / empresa" required className="sm:col-span-2"><Input {...campo("name")} /></FormField>
-            <FormField label="CNPJ" error={erros.cnpj}><Input {...campo("cnpj")} placeholder="00.000.000/0000-00" /></FormField>
-            <FormField label="Tipo de parceiro"><Input {...campo("partner_type")} /></FormField>
+            <FormField label="CNPJ" required error={erros.cnpj}>
+              <Input {...campo("cnpj")} placeholder="00.000.000/0000-00" onBlur={preencherPeloCnpj} />
+            </FormField>
             <FormField label="Contato principal"><Input {...campo("main_contact_name")} /></FormField>
             <FormField label="Telefone do contato" error={erros.main_contact_phone}>
               <Input {...campo("main_contact_phone")} placeholder="(00) 00000-0000" />
@@ -159,9 +177,7 @@ export default function NovoParceiroModal({ isOpen, onClose, onCriado, onHunterC
             <FormField label="E-mail do contato" error={erros.main_contact_email}>
               <Input type="email" {...campo("main_contact_email")} placeholder="nome@empresa.com.br" />
             </FormField>
-            <FormField label="Origem do parceiro"><Input {...campo("origin")} /></FormField>
-            <FormField label="Segmento"><Input {...campo("segment")} /></FormField>
-            <FormField label="Região"><Input {...campo("region")} /></FormField>
+            <CamposDeListaDoParceiro form={form} setForm={setForm} />
             <FormField label="Chave PIX"><Input {...campo("pix_key")} maxLength={140} /></FormField>
             <FormField label="Indicado por" hint="Opcional. Hunters não bloqueados.">
               <SelectMenu
@@ -174,8 +190,12 @@ export default function NovoParceiroModal({ isOpen, onClose, onCriado, onHunterC
                 onChange={(v) => setForm({ ...form, indicated_by_partner_id: v ? Number(v) : null })}
               />
             </FormField>
+            <FormField label="Responsável H&S" hint="Opcional. Quem treina e faz o onboarding.">
+              <SelectMenu value={form.hs_owner_id ? String(form.hs_owner_id) : ""} placeholder="Nenhum"
+                options={usuariosHs} onChange={(v) => setForm({ ...form, hs_owner_id: v ? Number(v) : null })} />
+            </FormField>
             <p className="text-xs text-slate-500 sm:col-span-2 dark:text-slate-400">
-              O card entra em Potencial. O login do dono da empresa é criado depois, no card, em Acessos ao CRM.
+              O card entra em Potencial. CNPJ é obrigatório. O login do dono da empresa é criado depois, no card, em Acessos ao CRM.
             </p>
           </div>
         ) : (

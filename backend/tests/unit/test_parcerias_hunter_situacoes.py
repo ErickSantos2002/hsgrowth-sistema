@@ -32,7 +32,7 @@ def test_ganho_nao_muda_situacao_do_parceiro(client, db):
 
 
 def test_cadastro_pela_hs_nasce_potencial(client, admin_headers):
-    r = client.post(f"{URL}/parceiros", json={"name": "Dmap"}, headers=admin_headers)
+    r = client.post(f"{URL}/parceiros", json={"name": "Dmap", "cnpj": "11222333000181"}, headers=admin_headers)
 
     assert r.status_code == 201
     assert r.json()["stage"] == "potencial"

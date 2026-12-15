@@ -20,7 +20,7 @@ from app.schemas.parcerias import (
     ProdutoItemCreate,
     ProdutoItemUpdate,
 )
-from app.services.parcerias import acesso, atividades, clientes, comissoes, semaforo
+from app.services.parcerias import acesso, atividades, clientes, comissoes, listas, semaforo
 from app.services.parcerias.etapas import (
     ETAPAS_OPORTUNIDADE,
     TravaError,
@@ -191,6 +191,18 @@ def atualizar(db: Session, user: User, opportunity_id: int, dados: OportunidadeU
     for campo, nome in OBRIGATORIOS.items():
         if campo in campos and campos[campo] is None:
             raise _422(f"{nome} é obrigatório.")
+    # Segmento depende do setor: escolhido agora, tem de ser do setor final;
+    # trocar o setor apaga o segmento que não serve mais. Texto antigo fica até mexerem.
+    setor_final = campos.get("sector", op.sector)
+    if "company_segment" in campos:
+        try:
+            listas.conferir_segmento(setor_final, campos["company_segment"])
+        except ValueError as erro:
+            raise _422(str(erro))
+        campos["company_segment"] = (campos["company_segment"] or "").strip() or None
+    elif "sector" in campos and campos["sector"] != op.sector \
+            and not listas.segmento_vale(setor_final, op.company_segment):
+        campos["company_segment"] = None
     if "seller_member_id" in campos and acesso.eh_vendedor_do_parceiro(user) \
             and campos["seller_member_id"] != op.seller_member_id:
         raise _422("Só o dono do parceiro ou a H&S trocam o vendedor da oportunidade.")

@@ -25,6 +25,28 @@ interface ChangelogVersion {
  */
 const CHANGELOG: ChangelogVersion[] = [
   {
+    version: "1.11.43",
+    date: "15/12/2026",
+    entries: [
+      {
+        type: "feature",
+        text: "Parcerias: UF, Segmento (pelo Setor), Tipo, Origem, Região e Setores em que atua agora são listas.",
+      },
+      {
+        type: "feature",
+        text: "Nova Oportunidade: a empresa é preenchida pela Receita depois do Consultar.",
+      },
+      {
+        type: "feature",
+        text: "Novo Parceiro: CNPJ obrigatório e Responsável H&S no cadastro.",
+      },
+      {
+        type: "feature",
+        text: "Card do parceiro: os contadores da aba Oportunidades abrem a lista.",
+      },
+    ],
+  },
+  {
     version: "1.11.42",
     date: "14/12/2026",
     entries: [
