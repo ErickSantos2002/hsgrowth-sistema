@@ -69,6 +69,8 @@ export default function ParceiroDetalhe() {
   const [usuariosHs, setUsuariosHs] = useState<{ value: string; label: string }[]>([]);
   const [novoMembro, setNovoMembro] = useState({ name: "", email: "", phone: "" });
   const [darAcessoA, setDarAcessoA] = useState<number | null>(null);
+  // Formulário de adicionar na Equipe: vendedor (padrão) ou responsável da empresa (só a gestão).
+  const [novoTipo, setNovoTipo] = useState<"vendedor" | "responsavel">("vendedor");
   // Aba Oportunidades: o contador clicado abre a lista daquela etapa (carregada uma vez só).
   const [etapaAberta, setEtapaAberta] = useState<string | null>(null);
   const [ops, setOps] = useState<Oportunidade[] | null>(null);
@@ -462,15 +464,43 @@ export default function ParceiroDetalhe() {
             </div>
           </ExpandableSection>
 
+          {/* Equipe: responsáveis da empresa (os logins do dono, só a gestão vê) e vendedores, numa lista só.
+              O banco continua com as duas listas; só a tela junta. */}
           {mostraEquipe && (
-          <ExpandableSection title="Equipe" icon={<Users size={18} />} badge={equipe.filter((m) => m.is_active).length}>
+          <ExpandableSection
+            title="Equipe"
+            icon={<Users size={18} />}
+            badge={equipe.filter((m) => m.is_active).length + (gestao ? acessos.filter((a) => a.is_active).length : 0)}
+          >
             <div className="space-y-3">
               <div className="space-y-2">
+                {gestao && acessos.map((a) => (
+                  <div key={`a${a.id}`} className={linhaLista}>
+                    <span className="min-w-0">
+                      <span className={a.is_active ? "text-slate-900 dark:text-white" : "text-slate-400 line-through"}>{a.name || a.email}</span>
+                      <Etiqueta tipo="responsavel" />
+                      {a.name && <span className="block truncate text-xs text-slate-500">{a.email}</span>}
+                    </span>
+                    <span className="flex flex-wrap items-center justify-end gap-2">
+                      <StatusDoAcesso status={a.status_acesso} expiraEm={a.convite_expira_em} />
+                      <AcoesDoConvite
+                        url={parceriasService.urlConviteAcesso(id, a.id)}
+                        status={a.status_acesso}
+                        onFeito={async () => setAcessos(await parceriasService.listarAcessos(id))}
+                      />
+                      <button onClick={() => alternarAcesso(a)} className={a.is_active ? acaoVermelha : acaoVerde} title={a.is_active ? "Desativar" : "Reativar"}>
+                        {a.is_active ? <UserX size={14} /> : <UserCheck size={14} />}
+                      </button>
+                    </span>
+                  </div>
+                ))}
                 {equipe.map((m) => (
-                  <div key={m.id}>
+                  <div key={`m${m.id}`}>
                     <div className={linhaLista}>
-                      <span className={m.is_active ? "text-slate-900 dark:text-white" : "text-slate-400 line-through"}>
-                        {m.name} {m.email && <span className="text-xs text-slate-500">· {m.email}</span>}
+                      <span className="min-w-0">
+                        <span className={m.is_active ? "text-slate-900 dark:text-white" : "text-slate-400 line-through"}>{m.name}</span>
+                        <Etiqueta tipo="vendedor" />
+                        {m.email && <span className="block truncate text-xs text-slate-500">{m.email}</span>}
                       </span>
                       <span className="flex flex-wrap items-center justify-end gap-2">
                         {m.user_id && <StatusDoAcesso status={m.status_acesso} expiraEm={m.convite_expira_em} />}
@@ -504,55 +534,48 @@ export default function ParceiroDetalhe() {
                     )}
                   </div>
                 ))}
-                {equipe.length === 0 && <p className="py-2 text-center text-sm text-slate-400">Nenhum vendedor cadastrado</p>}
+                {equipe.length === 0 && (!gestao || acessos.length === 0) && (
+                  <p className="py-2 text-center text-sm text-slate-400">Ninguém na equipe ainda</p>
+                )}
               </div>
               {podeEditar && (
                 <div className="space-y-2 border-t border-gray-200/50 pt-3 dark:border-slate-700/50">
-                  <FormField label="Nome" required>
-                    <Input {...propsDeTexto(novoMembro, setNovoMembro, "name")} />
-                  </FormField>
-                  <FormField label="E-mail" error={errosMembro.email}>
-                    <Input type="email" placeholder="nome@empresa.com.br" {...propsDeTexto(novoMembro, setNovoMembro, "email")} />
-                  </FormField>
-                  <FormField label="Telefone" error={errosMembro.phone}>
-                    <Input placeholder="(00) 00000-0000" {...propsDeTexto(novoMembro, setNovoMembro, "phone")} />
-                  </FormField>
-                  <Button size="sm" fullWidth onClick={adicionarMembro} disabled={!novoMembro.name.trim() || temErro(errosMembro)}>
-                    Adicionar vendedor
-                  </Button>
+                  {/* Só a gestão cria o login do responsável da empresa; o dono adiciona só vendedor. */}
+                  {gestao && (
+                    <FormField label="Adicionar">
+                      <SelectMenu
+                        flutuante
+                        value={novoTipo}
+                        options={[
+                          { value: "vendedor", label: "Vendedor" },
+                          { value: "responsavel", label: "Responsável da empresa (login do dono)" },
+                        ]}
+                        onChange={(v) => setNovoTipo(v as "vendedor" | "responsavel")}
+                      />
+                    </FormField>
+                  )}
+                  {gestao && novoTipo === "responsavel" ? (
+                    <FormularioDeAcesso pedirNomeEmail rotuloBotao="Criar acesso do responsável" onEnviar={criarAcesso} />
+                  ) : (
+                    <>
+                      <FormField label="Nome" required>
+                        <Input {...propsDeTexto(novoMembro, setNovoMembro, "name")} />
+                      </FormField>
+                      <FormField label="E-mail" error={errosMembro.email}>
+                        <Input type="email" placeholder="nome@empresa.com.br" {...propsDeTexto(novoMembro, setNovoMembro, "email")} />
+                      </FormField>
+                      <FormField label="Telefone" error={errosMembro.phone}>
+                        <Input placeholder="(00) 00000-0000" {...propsDeTexto(novoMembro, setNovoMembro, "phone")} />
+                      </FormField>
+                      <Button size="sm" fullWidth onClick={adicionarMembro} disabled={!novoMembro.name.trim() || temErro(errosMembro)}>
+                        Adicionar vendedor
+                      </Button>
+                    </>
+                  )}
                 </div>
               )}
             </div>
           </ExpandableSection>
-          )}
-
-          {gestao && mostraEquipe && (
-            <ExpandableSection title="Acessos ao CRM" icon={<KeyRound size={18} />} badge={acessos.filter((a) => a.is_active).length}>
-              <div className="space-y-3">
-                <div className="space-y-2">
-                  {acessos.map((a) => (
-                    <div key={a.id} className={linhaLista}>
-                      <span className={a.is_active ? "text-slate-900 dark:text-white" : "text-slate-400 line-through"}>{a.email}</span>
-                      <span className="flex flex-wrap items-center justify-end gap-2">
-                        <StatusDoAcesso status={a.status_acesso} expiraEm={a.convite_expira_em} />
-                        <AcoesDoConvite
-                          url={parceriasService.urlConviteAcesso(id, a.id)}
-                          status={a.status_acesso}
-                          onFeito={async () => setAcessos(await parceriasService.listarAcessos(id))}
-                        />
-                        <button onClick={() => alternarAcesso(a)} className={a.is_active ? acaoVermelha : acaoVerde} title={a.is_active ? "Desativar" : "Reativar"}>
-                          {a.is_active ? <UserX size={14} /> : <UserCheck size={14} />}
-                        </button>
-                      </span>
-                    </div>
-                  ))}
-                  {acessos.length === 0 && <p className="py-2 text-center text-sm text-slate-400">Nenhum acesso criado</p>}
-                </div>
-                <div className="border-t border-gray-200/50 pt-3 dark:border-slate-700/50">
-                  <FormularioDeAcesso pedirNomeEmail onEnviar={criarAcesso} />
-                </div>
-              </div>
-            </ExpandableSection>
           )}
 
           {/* Um Salvar só, fixo no pé da coluna: aparece quando há alteração e some ao salvar,
@@ -623,6 +646,19 @@ export default function ParceiroDetalhe() {
         />
       )}
     </div>
+  );
+}
+
+/** Etiqueta do papel na Equipe: Responsável da empresa (login do dono) ou Vendedor. */
+function Etiqueta({ tipo }: { tipo: "responsavel" | "vendedor" }) {
+  return tipo === "responsavel" ? (
+    <span className="ml-1.5 inline-block rounded-full bg-violet-500/15 px-2 text-[11px] font-medium text-violet-600 dark:text-violet-400">
+      Responsável da empresa
+    </span>
+  ) : (
+    <span className="ml-1.5 inline-block rounded-full bg-blue-500/15 px-2 text-[11px] font-medium text-blue-600 dark:text-blue-400">
+      Vendedor
+    </span>
   );
 }
 
