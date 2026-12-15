@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
+import { useListaFlutuante } from "../../hooks/useListaFlutuante";
 
 /**
  * Opção do SelectMenu
@@ -35,6 +37,11 @@ interface SelectMenuProps {
    * da largura do botão. Útil em filtros estreitos com nomes compridos.
    */
   listaAjustada?: boolean;
+  /**
+   * A lista aberta fica "solta" na página, por cima de tudo, e abre para cima quando
+   * falta espaço embaixo. Use em modais e painéis com rolagem, onde a lista seria cortada.
+   */
+  flutuante?: boolean;
 }
 
 /**
@@ -66,15 +73,20 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({
   size = "md",
   icon,
   listaAjustada = false,
+  flutuante = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const listaRef = useRef<HTMLDivElement | null>(null);
+  const estiloFlutuante = useListaFlutuante(isOpen && flutuante, menuRef);
 
   // Fecha dropdown ao clicar fora
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (!menuRef.current) return;
-      if (!menuRef.current.contains(event.target as Node)) {
+      const alvo = event.target as Node;
+      // A lista flutuante fica fora do menuRef (no body): clicar nela não é "clicar fora".
+      if (!menuRef.current.contains(alvo) && !listaRef.current?.contains(alvo)) {
         setIsOpen(false);
       }
     };
@@ -148,9 +160,14 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({
       </button>
 
       {/* Dropdown de opções */}
-      {isOpen && (
+      {isOpen && (() => {
+        const lista = (
         <div
-          className={`absolute z-50 mt-1 max-h-60 ${listaAjustada ? "w-max min-w-full max-w-[22rem]" : "w-full"} overflow-y-auto overflow-x-hidden rounded-lg border border-gray-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900`}
+          ref={listaRef}
+          className={`${flutuante ? "z-[3100]" : "absolute z-50 mt-1 max-h-60"} ${listaAjustada ? "w-max min-w-full max-w-[22rem]" : "w-full"} overflow-y-auto overflow-x-hidden rounded-lg border border-gray-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900`}
+          style={flutuante
+            ? (listaAjustada ? { ...estiloFlutuante, width: undefined, minWidth: estiloFlutuante.width } : estiloFlutuante)
+            : undefined}
           role="listbox"
         >
           {options.length === 0 ? (
@@ -180,7 +197,10 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({
             ))
           )}
         </div>
-      )}
+        );
+        // Flutuante: vai para o body, fora da caixa que cortaria a lista.
+        return flutuante ? createPortal(lista, document.body) : lista;
+      })()}
     </div>
   );
 };

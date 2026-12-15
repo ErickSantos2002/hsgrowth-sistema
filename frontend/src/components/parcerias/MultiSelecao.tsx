@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
+import { useListaFlutuante } from "../../hooks/useListaFlutuante";
 
 interface Props {
   valores: string[];
@@ -13,10 +15,15 @@ interface Props {
 export default function MultiSelecao({ valores, opcoes, onChange, placeholder = "Escolha", disabled }: Props) {
   const [aberto, setAberto] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
+  const lista = useRef<HTMLDivElement>(null);
+  const abertoDeVerdade = aberto && !disabled;
+  // Lista solta na página: não é cortada pela borda do modal nem do painel do card.
+  const estilo = useListaFlutuante(abertoDeVerdade, caixa);
 
   useEffect(() => {
     const fora = (e: MouseEvent) => {
-      if (caixa.current && !caixa.current.contains(e.target as Node)) setAberto(false);
+      const alvo = e.target as Node;
+      if (caixa.current && !caixa.current.contains(alvo) && !lista.current?.contains(alvo)) setAberto(false);
     };
     document.addEventListener("mousedown", fora);
     return () => document.removeEventListener("mousedown", fora);
@@ -33,6 +40,7 @@ export default function MultiSelecao({ valores, opcoes, onChange, placeholder = 
         type="button"
         disabled={disabled}
         onClick={() => setAberto(!aberto)}
+        title={valores.length > 3 ? valores.join(", ") : undefined}
         className={`flex w-full items-center justify-between gap-3 rounded-lg border border-gray-300 px-4 py-3 text-left text-slate-900 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-600 dark:text-white ${
           disabled
             ? "cursor-not-allowed bg-gray-100/50 opacity-60 dark:bg-slate-800/50"
@@ -42,8 +50,9 @@ export default function MultiSelecao({ valores, opcoes, onChange, placeholder = 
         <span className={`truncate ${valores.length ? "" : "text-slate-500 dark:text-slate-400"}`}>{rotulo}</span>
         <ChevronDown size={16} className={`shrink-0 text-slate-400 transition-transform ${aberto ? "rotate-180" : ""}`} />
       </button>
-      {aberto && !disabled && (
-        <div className="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+      {abertoDeVerdade && createPortal(
+        <div ref={lista} style={estilo}
+          className="z-[3100] overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
           {/* Sempre no lugar (apagado sem seleção): a lista não "pula" ao marcar a primeira opção. */}
           <button type="button" onClick={() => onChange([])} disabled={valores.length === 0}
             className="w-full px-4 py-1.5 text-left text-xs text-slate-500 enabled:hover:bg-gray-100 disabled:cursor-default disabled:opacity-40 dark:enabled:hover:bg-slate-800">
@@ -58,7 +67,8 @@ export default function MultiSelecao({ valores, opcoes, onChange, placeholder = 
               {o.label}
             </button>
           ))}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

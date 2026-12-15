@@ -145,7 +145,7 @@ export default function NovaOportunidadeModal({ isOpen, parceiros, escolheParcei
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {escolheParceiro && (
           <FormField label="Parceiro" required>
-            <SelectMenu
+            <SelectMenu flutuante
               value={form.partner_id ? String(form.partner_id) : ""}
               placeholder="Escolha o parceiro"
               options={parceiros.map((p) => ({ value: String(p.id), label: p.name }))}
@@ -157,7 +157,7 @@ export default function NovaOportunidadeModal({ isOpen, parceiros, escolheParcei
           {ehVendedor ? (
             <Input value={user?.name ?? ""} disabled readOnly />
           ) : (
-          <SelectMenu
+          <SelectMenu flutuante
             value={form.seller_member_id ? String(form.seller_member_id) : ""}
             placeholder={equipe.length ? "Escolha" : "Cadastre a equipe no card do parceiro"}
             disabled={!equipe.length}
@@ -168,17 +168,17 @@ export default function NovaOportunidadeModal({ isOpen, parceiros, escolheParcei
         </FormField>}
         <FormField label="Título do card" required className="sm:col-span-2"><Input {...texto("title")} /></FormField>
         <FormField label="Tipo de negócio" required>
-          <SelectMenu value={form.deal_type ?? ""} placeholder="Escolha" options={opcoes(DEAL_TYPES)} onChange={(v) => setForm({ ...form, deal_type: v })} />
+          <SelectMenu flutuante value={form.deal_type ?? ""} placeholder="Escolha" options={opcoes(DEAL_TYPES)} onChange={(v) => setForm({ ...form, deal_type: v })} />
         </FormField>
         <FormField label="Tipo de relacionamento" required>
-          <SelectMenu value={form.relationship_type ?? ""} placeholder="Escolha" options={opcoes(RELATIONSHIP_TYPES)} onChange={(v) => setForm({ ...form, relationship_type: v })} />
+          <SelectMenu flutuante value={form.relationship_type ?? ""} placeholder="Escolha" options={opcoes(RELATIONSHIP_TYPES)} onChange={(v) => setForm({ ...form, relationship_type: v })} />
         </FormField>
         <FormField label="Setor da empresa" required>
-          <SelectMenu value={form.sector ?? ""} placeholder="Escolha" options={opcoes(SECTORS)}
+          <SelectMenu flutuante value={form.sector ?? ""} placeholder="Escolha" options={opcoes(SECTORS)}
             onChange={(v) => setForm({ ...form, sector: v, company_segment: "" })} />
         </FormField>
         <FormField label="Segmento">
-          <SelectMenu value={form.company_segment ?? ""} placeholder={form.sector ? "Escolha" : "Escolha o setor antes"}
+          <SelectMenu flutuante value={form.company_segment ?? ""} placeholder={form.sector ? "Escolha" : "Escolha o setor antes"}
             disabled={!form.sector}
             options={[{ value: "", label: "Nenhum" }, ...opcoesComAntigo(SEGMENTOS_POR_SETOR[form.sector ?? ""] ?? [])]}
             onChange={(v) => setForm({ ...form, company_segment: v })} />
@@ -192,7 +192,7 @@ export default function NovaOportunidadeModal({ isOpen, parceiros, escolheParcei
         <FormField label="Razão social" required className="sm:col-span-2"><Input {...texto("company_name")} /></FormField>
         <FormField label="Cidade" required><Input {...texto("company_city")} /></FormField>
         <FormField label="UF" required error={erros.company_state}>
-          <SelectMenu value={form.company_state ?? ""} placeholder="Escolha" options={opcoesDeUf()}
+          <SelectMenu flutuante value={form.company_state ?? ""} placeholder="Escolha" options={opcoesDeUf()}
             onChange={(v) => setForm({ ...form, company_state: v })} />
         </FormField>
 

@@ -328,17 +328,17 @@ export default function OportunidadeDetalhe() {
             <div className="space-y-3">
               <FormField label="Título" required><Input {...texto("title")} /></FormField>
               <FormField label="Tipo de negócio" required>
-                <SelectMenu value={form.deal_type ?? ""} disabled={!podeEditar} options={opcoes(DEAL_TYPES)} onChange={(v) => setForm({ ...form, deal_type: v })} />
+                <SelectMenu flutuante value={form.deal_type ?? ""} disabled={!podeEditar} options={opcoes(DEAL_TYPES)} onChange={(v) => setForm({ ...form, deal_type: v })} />
               </FormField>
               <FormField label="Setor" required>
-                <SelectMenu value={form.sector ?? ""} disabled={!podeEditar} options={opcoes(SECTORS)}
+                <SelectMenu flutuante value={form.sector ?? ""} disabled={!podeEditar} options={opcoes(SECTORS)}
                   onChange={(v) => setForm({ ...form, sector: v, company_segment: "" })} />
               </FormField>
               <FormField label="Tipo de relacionamento" required>
-                <SelectMenu value={form.relationship_type ?? ""} disabled={!podeEditar} options={opcoes(RELATIONSHIP_TYPES)} onChange={(v) => setForm({ ...form, relationship_type: v })} />
+                <SelectMenu flutuante value={form.relationship_type ?? ""} disabled={!podeEditar} options={opcoes(RELATIONSHIP_TYPES)} onChange={(v) => setForm({ ...form, relationship_type: v })} />
               </FormField>
               {!ehHunter && <FormField label="Vendedor responsável">
-                <SelectMenu
+                <SelectMenu flutuante
                   value={form.seller_member_id ? String(form.seller_member_id) : ""}
                   placeholder="Sem vendedor"
                   disabled={!podeEditar || ehVendedor}
@@ -355,7 +355,7 @@ export default function OportunidadeDetalhe() {
                 {ehDoParceiro ? (
                   <Input value="Venda" disabled readOnly />
                 ) : (
-                  <SelectMenu
+                  <SelectMenu flutuante
                     value={form.modality ?? ""}
                     placeholder="Escolha"
                     disabled={!podeEditar}
@@ -385,7 +385,7 @@ export default function OportunidadeDetalhe() {
               <FormField label="CNPJ" required error={erros.cnpj}><Input {...texto("cnpj")} placeholder="00.000.000/0000-00" /></FormField>
               <FormField label="Razão social" required error={erroDe("company_name")}><Input {...texto("company_name")} /></FormField>
               <FormField label="Segmento">
-                <SelectMenu value={form.company_segment ?? ""} disabled={!podeEditar || !form.sector}
+                <SelectMenu flutuante value={form.company_segment ?? ""} disabled={!podeEditar || !form.sector}
                   placeholder={form.sector ? "Escolha" : "Escolha o setor antes"}
                   options={[{ value: "", label: "Nenhum" },
                     ...opcoesComAntigo(SEGMENTOS_POR_SETOR[form.sector ?? ""] ?? [], op.company_segment)]}
@@ -393,7 +393,7 @@ export default function OportunidadeDetalhe() {
               </FormField>
               <FormField label="Cidade" required error={erroDe("company_city")}><Input {...texto("company_city")} /></FormField>
               <FormField label="UF" required error={erroDe("company_state")}>
-                <SelectMenu value={form.company_state ?? ""} disabled={!podeEditar} placeholder="Escolha"
+                <SelectMenu flutuante value={form.company_state ?? ""} disabled={!podeEditar} placeholder="Escolha"
                   options={opcoesDeUf(op.company_state)} onChange={(v) => setForm({ ...form, company_state: v })} />
               </FormField>
               <p className="border-t border-gray-200 pt-3 text-xs text-slate-500 dark:border-slate-700/50 dark:text-slate-400">
