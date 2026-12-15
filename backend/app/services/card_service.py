@@ -1323,8 +1323,9 @@ class CardService:
             # Contato: apenas vinculado (dados detalhados exigidos em Conectado → Agendado)
             # Negócio: canal de aquisição, detalhamento, tipo de negócio
             # (A regra de Empresa vinculada migrou para a Etapa 1 — Prospecção → Conectado.)
-            if not card.person_id:
-                missing.append("contato vinculado ao negócio")
+            from app.services.card_person_service import CardPersonService
+            pessoas_do_card = CardPersonService(self.db)
+            missing.extend(pessoas_do_card.pendencias_lead_novo(card))
 
             if not (card.acquisition_channel or "").strip():
                 missing.append("canal de aquisição")
@@ -1386,24 +1387,9 @@ class CardService:
             # Produto, vendedor, dados do contato, implementação, pessoas para manusear,
             # colaboradores, status do cliente e reunião se aparelho Phoebus
             if source_index >= 2:
-                # Dados detalhados do contato (exigidos aqui, não em Lead Novo)
-                if card.person_id:
-                    person = self.db.query(Person).filter(Person.id == card.person_id).first()
-                    if person:
-                        if not (person.name or "").strip():
-                            missing.append("nome do contato")
-                        has_email = any([
-                            (person.email or "").strip(),
-                            (person.email_commercial or "").strip(),
-                            (person.email_personal or "").strip(),
-                            (person.email_alternative or "").strip(),
-                        ])
-                        if not has_email:
-                            missing.append("e-mail do contato")
-                        if not (person.position or "").strip():
-                            missing.append("cargo do contato")
-                        if not (person.area or "").strip():
-                            missing.append("área/departamento do contato")
+                # Responsáveis (exigidos aqui, não em Lead Novo): ao menos 1, e
+                # cada um com nome, e-mail, cargo e área — o convite vai para todos
+                missing.extend(pessoas_do_card.pendencias_agendado(card))
 
                 # Busca produtos vinculados ao card com join no catálogo
                 card_products = (
@@ -2698,6 +2684,14 @@ class CardService:
             self.db.rollback()
             print(f"[REOPEN] Aviso: erro ao vincular client_id/person_id/contact_info: {e}")
 
+        # Pessoas do negócio: copia a lista inteira (ordem e responsáveis)
+        try:
+            from app.services.card_person_service import CardPersonService
+            CardPersonService(self.db).copiar(original_card, new_card)
+        except Exception as e:
+            self.db.rollback()
+            print(f"[REOPEN] Aviso: erro ao copiar pessoas do negócio: {e}")
+
         # Vendedor do clone = SEMPRE o do original. O create_card apaga o
         # assigned_to_id quando quem reabre é SDR (regra de criação por role);
         # aqui restauramos. O sdr_id já fica correto: SDR reabrindo -> o próprio
@@ -2950,6 +2944,14 @@ class CardService:
         self.db.refresh(new_card)
         parcerias_vendas.registrar(self.db, new_card.id, current_user, aviso_parcerias)
 
+        # Pessoas do negócio: copia a lista inteira (ordem e responsáveis)
+        try:
+            from app.services.card_person_service import CardPersonService
+            CardPersonService(self.db).copiar(original_card, new_card)
+        except Exception as e:
+            self.db.rollback()
+            print(f"[CLONE] Aviso: erro ao copiar pessoas do negócio: {e}")
+
         # Registra entrada inicial na lista de histórico
         try:
             self.db.add(CardListHistory(
@@ -3050,76 +3052,30 @@ class CardService:
 
     def link_person_to_card(self, card_id: int, person_id: int, current_user: User) -> Card:
         """
-        Vincula uma pessoa a um card.
-
-        Args:
-            card_id: ID do card
-            person_id: ID da pessoa
-            current_user: Usuário atual
-
-        Returns:
-            Card atualizado
-
-        Raises:
-            HTTPException: Se card ou pessoa não forem encontrados
+        Vincula uma pessoa ao card — no fim da lista de pessoas, sem substituir
+        as outras. Se ela já estiver no card, não faz nada.
+        (Caminho antigo: o novo é CardPersonService.vincular.)
         """
-        # Busca o card (valida role do usuário)
+        from app.services.card_person_service import CardPersonService
+
         card = self.get_card_by_id(card_id, current_user)
-
-        # Verifica se a pessoa existe
-        person = self.person_repository.find_by_id(person_id)
-        if not person:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Pessoa não encontrada"
-            )
-
-        # Vincula a pessoa ao card
-        card.person_id = person_id
-        self.db.commit()
+        service = CardPersonService(self.db)
+        if not any(v.person_id == person_id for v in service.listar(card)):
+            service.vincular(card, person_id, current_user)
         self.db.refresh(card)
-
-        # Registra atividade
-        self.activity_repository.create(
-            card_id=card_id,
-            user_id=current_user.id,
-            activity_type="person_linked",
-            description=f"Pessoa '{person.name}' vinculada ao card"
-        )
-
         return card
 
     def unlink_person_from_card(self, card_id: int, current_user: User) -> Card:
         """
-        Desvincula a pessoa de um card.
-
-        Args:
-            card_id: ID do card
-            current_user: Usuário atual
-
-        Returns:
-            Card atualizado
-
-        Raises:
-            HTTPException: Se card não for encontrado
+        Desvincula a pessoa principal do card; a próxima da lista assume.
+        (Caminho antigo: o novo é CardPersonService.desvincular.)
         """
-        # Busca o card (valida role do usuário)
+        from app.services.card_person_service import CardPersonService
+
         card = self.get_card_by_id(card_id, current_user)
-
-        # Guarda o nome da pessoa antes de desvincular (para o log)
-        person_name = card.person.name if card.person else "Desconhecido"
-
-        # Desvincula a pessoa
-        card.person_id = None
-        self.db.commit()
+        service = CardPersonService(self.db)
+        service.listar(card)
+        if card.person_id:
+            service.desvincular(card, card.person_id, current_user)
         self.db.refresh(card)
-
-        # Registra atividade
-        self.activity_repository.create(
-            card_id=card_id,
-            user_id=current_user.id,
-            activity_type="person_unlinked",
-            description=f"Pessoa '{person_name}' desvinculada do card"
-        )
-
         return card

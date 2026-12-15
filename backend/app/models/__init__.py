@@ -97,6 +97,7 @@ from app.models.service_product import ServiceProduct  # noqa
 
 # Bolinha "concluído" pessoal nos cards (Vendas e Serviço)
 from app.models.card_check import CardCheck  # noqa
+from app.models.card_person import CardPerson  # noqa
 
 # Programa de Parceiros (tabelas independentes de Vendas e de Serviço)
 from app.models.partner import Partner, PartnerTeamMember  # noqa

@@ -165,13 +165,17 @@ const EmailSection: React.FC<EmailSectionProps> = ({ cardId, personId, onUpdate,
     setShowModal(true);
     loadTemplates();
 
-    // Busca os e-mails da pessoa em background após abrir o modal
+    // Busca em background o e-mail principal de cada destinatário do negócio
+    // (responsáveis marcados; sem responsável, a Pessoa 1)
     if (personId) {
       setLoadingTo(true);
-      import("../../services/personService").then(({ default: personService }) =>
-        personService.getById(personId)
-      ).then((p) => {
-        const emailList = [p.email, p.email_commercial, p.email_personal].filter(Boolean) as string[];
+      import("../../services/personService").then(async ({ default: personService, emailPrincipal }) => {
+        const pessoas = await personService.listCardPersons(cardId);
+        return pessoas
+          .filter((p) => p.is_destinatario)
+          .map((p) => emailPrincipal(p.person))
+          .filter((e): e is string => !!e);
+      }).then((emailList) => {
         setTo(emailList.length > 0 ? emailList : [""]);
       }).catch(() => {
         setTo([""]);

@@ -203,6 +203,49 @@ const unlinkFromCard = async (cardId: number): Promise<void> => {
   await api.delete(`/api/v1/cards/${cardId}/person`);
 };
 
+/**
+ * Pessoa do negócio (Pessoa 1, 2, 3…) com o check de Responsável.
+ * `is_destinatario`: recebe e-mails/convites (responsáveis, ou a Pessoa 1 se ninguém estiver marcado).
+ */
+export interface CardPessoa {
+  id: number;
+  person_id: number;
+  position: number;
+  is_responsible: boolean;
+  is_destinatario: boolean;
+  person: Person;
+}
+
+const listCardPersons = async (cardId: number): Promise<CardPessoa[]> => {
+  const response = await api.get(`/api/v1/cards/${cardId}/persons`);
+  return response.data;
+};
+
+const addCardPerson = async (cardId: number, personId: number): Promise<CardPessoa[]> => {
+  const response = await api.post(`/api/v1/cards/${cardId}/persons`, { person_id: personId });
+  return response.data;
+};
+
+const updateCardPerson = async (
+  cardId: number,
+  personId: number,
+  data: { is_responsible?: boolean; mover?: "subir" | "descer" }
+): Promise<CardPessoa[]> => {
+  const response = await api.patch(`/api/v1/cards/${cardId}/persons/${personId}`, data);
+  return response.data;
+};
+
+const removeCardPerson = async (cardId: number, personId: number): Promise<CardPessoa[]> => {
+  const response = await api.delete(`/api/v1/cards/${cardId}/persons/${personId}`);
+  return response.data;
+};
+
+/** Primeiro e-mail preenchido entre principal, comercial, pessoal e alternativo. */
+export const emailPrincipal = (p: Person): string | null =>
+  [p.email, p.email_commercial, p.email_personal, p.email_alternative]
+    .map((e) => (e || "").trim())
+    .find((e) => e.length > 0) || null;
+
 const personService = {
   list,
   getById,
@@ -213,6 +256,10 @@ const personService = {
   setActiveStatus,
   linkToCard,
   unlinkFromCard,
+  listCardPersons,
+  addCardPerson,
+  updateCardPerson,
+  removeCardPerson,
 };
 
 export default personService;

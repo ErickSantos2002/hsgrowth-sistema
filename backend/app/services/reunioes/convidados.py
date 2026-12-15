@@ -5,9 +5,9 @@ Os endereços vêm de três cadastros — o vendedor, a pessoa de contato e a
 empresa —, e o vendedor decide quais usar. Antes a lista era montada em
 silêncio e ninguém via quem ia receber.
 
-Vêm marcados o vendedor e o e-mail principal do contato: é o convite que
-sempre precisou sair. Os outros ficam à mão, desmarcados, porque mandar
-convite para três caixas da mesma pessoa não é o padrão de ninguém.
+Vêm marcados o vendedor e o e-mail principal de cada responsável do card (ou da
+Pessoa 1, se ninguém estiver marcado). Os outros e-mails dessas pessoas e os das
+demais pessoas do card ficam à mão, desmarcados.
 """
 from typing import List
 
@@ -22,21 +22,45 @@ def sugerir_convidados(db: Session, card: Card) -> List[dict]:
         Lista de `{email, rotulo, marcado}`, sem endereços repetidos, na ordem
         em que a tela deve mostrar.
     """
-    from app.models.person import Person
-
     candidatos = []
 
     if card.assigned_to and card.assigned_to.email:
         candidatos.append((card.assigned_to.email, "Vendedor", True))
 
-    if card.person_id:
-        pessoa = db.query(Person).filter(Person.id == card.person_id).first()
-        if pessoa:
-            candidatos.extend([
-                (pessoa.email, "Contato (principal)", True),
-                (pessoa.email_commercial, "Contato (comercial)", False),
-                (pessoa.email_personal, "Contato (pessoal)", False),
-            ])
+    from app.services.card_person_service import CardPersonService, email_principal
+
+    pessoas_do_card = CardPersonService(db)
+    vinculos = pessoas_do_card.listar(card)
+    destinatarios = {p.id for p in pessoas_do_card.destinatarios(card)}
+
+    for vinculo in vinculos:
+        pessoa = vinculo.person
+        if pessoa.id not in destinatarios:
+            continue
+        principal = email_principal(pessoa)
+        for email, tipo in (
+            (pessoa.email, "principal"),
+            (pessoa.email_commercial, "comercial"),
+            (pessoa.email_personal, "pessoal"),
+        ):
+            candidatos.append((email, f"{pessoa.name} ({tipo})", bool(email) and email.strip() == principal))
+
+    for vinculo in vinculos:
+        pessoa = vinculo.person
+        if pessoa.id in destinatarios:
+            continue
+        principal = email_principal(pessoa)
+        if principal:
+            rotulo = next(
+                (f"{pessoa.name} ({tipo})" for email, tipo in (
+                    (pessoa.email, "principal"),
+                    (pessoa.email_commercial, "comercial"),
+                    (pessoa.email_personal, "pessoal"),
+                    (pessoa.email_alternative, "alternativo"),
+                ) if email and email.strip() == principal),
+                f"{pessoa.name}",
+            )
+            candidatos.append((principal, rotulo, False))
 
     if card.client and card.client.email:
         candidatos.append((card.client.email, "Empresa", False))

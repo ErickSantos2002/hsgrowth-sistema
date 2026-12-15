@@ -208,7 +208,7 @@ def exigir_card_aberto_do_dono_se_agente(
     client_id: Optional[int] = None,
     person_id: Optional[int] = None,
 ) -> None:
-    """Token de agente: cliente/contato só se ligado (Card.client_id / Card.person_id)
+    """Token de agente: cliente/contato só se ligado (Card.client_id / pessoas do card)
     a um card aberto (nem ganho nem perdido, não apagado) do dono; senão 403."""
     if via_agente(user) is None:
         return
@@ -222,7 +222,12 @@ def exigir_card_aberto_do_dono_se_agente(
     if client_id is not None:
         query = query.filter(Card.client_id == client_id)
     elif person_id is not None:
-        query = query.filter(Card.person_id == person_id)
+        from sqlalchemy import exists
+        from app.models.card_person import CardPerson
+        query = query.filter(or_(
+            Card.person_id == person_id,
+            exists().where(CardPerson.card_id == Card.id, CardPerson.person_id == person_id),
+        ))
     else:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=MSG_AGENTE_CADASTRO_SEM_CARD)
     if query.first() is None:

@@ -1059,7 +1059,6 @@ async def create_teams_meeting(
         duration = task.duration_minutes or 60
         from datetime import timedelta
         from app.models.card import Card
-        from app.models.person import Person
 
         end_dt = task.due_date + timedelta(minutes=duration)
 
@@ -1067,7 +1066,7 @@ async def create_teams_meeting(
 
         # Quem o vendedor marcou ao criar a reunião. Sem lista — chamada pela
         # API, ou reunião criada antes desta mudança — vale o comportamento
-        # antigo: vendedor do negócio + os e-mails do contato.
+        # antigo: vendedor do negócio + os e-mails dos responsáveis (ou da Pessoa 1).
         if task.invited_emails:
             attendee_emails = list(task.invited_emails)
         else:
@@ -1079,12 +1078,11 @@ async def create_teams_meeting(
                 if seller_email and seller_email != current_user.email:
                     attendee_emails.append(seller_email)
 
-            if card and card.person_id:
-                person = db.query(Person).filter(Person.id == card.person_id).first()
-                if person:
-                    for email in [person.email, person.email_commercial, person.email_personal]:
-                        if email and email.strip() and email not in attendee_emails:
-                            attendee_emails.append(email.strip())
+            if card:
+                from app.services.card_person_service import CardPersonService
+                for email in CardPersonService(db).emails_destinatarios(card):
+                    if email not in attendee_emails:
+                        attendee_emails.append(email)
 
         result = microsoft_graph_service.create_calendar_event(
             user=current_user,
@@ -1560,12 +1558,11 @@ def _agendar_evento_daily_no_outlook(
             if seller_email and seller_email != current_user.email:
                 attendee_emails.append(seller_email)
 
-        if card and card.person:
-            for email in (
-                card.person.email, card.person.email_commercial, card.person.email_personal
-            ):
-                if email and email.strip() and email.strip() not in attendee_emails:
-                    attendee_emails.append(email.strip())
+        if card:
+            from app.services.card_person_service import CardPersonService
+            for email in CardPersonService(db).emails_destinatarios(card):
+                if email not in attendee_emails:
+                    attendee_emails.append(email)
 
     body_html = _montar_corpo_convite(task, current_user, public_link=public_link)
 

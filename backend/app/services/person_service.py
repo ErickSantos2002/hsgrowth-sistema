@@ -184,6 +184,11 @@ class PersonService:
         # Busca a pessoa
         person = self.get_person_by_id(person_id)
 
+        # Tira a pessoa dos cards antes, recalculando a pessoa principal de cada
+        # um (senão o SET NULL deixaria o card sem principal com outras na lista)
+        from app.services.card_person_service import CardPersonService
+        CardPersonService(self.db).remover_pessoa_de_todos(person_id)
+
         # Deleta (hard delete)
         self.repository.delete(person)
 

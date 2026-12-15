@@ -97,7 +97,7 @@ class TestConvidados:
         assert marcados == {test_salesperson_user.email, "maria@acme.com"}
 
     def test_cada_endereco_tem_rotulo(
-        self, client: TestClient, salesperson_headers, card_completo
+        self, client: TestClient, salesperson_headers, card_completo, db
     ):
         """O vendedor precisa saber de quem é cada e-mail antes de marcar."""
         r = client.get(
@@ -106,8 +106,10 @@ class TestConvidados:
         )
 
         rotulos = {c["email"]: c["rotulo"] for c in r.json()["convidados"]}
-        assert rotulos["maria@acme.com"] == "Contato (principal)"
-        assert rotulos["comercial@acme.com"] == "Contato (comercial)"
+        from app.models.person import Person
+        nome = db.query(Person).filter(Person.id == card_completo.person_id).first().name
+        assert rotulos["maria@acme.com"] == f"{nome} (principal)"
+        assert rotulos["comercial@acme.com"] == f"{nome} (comercial)"
         assert rotulos["contato@acme.com"] == "Empresa"
 
     def test_endereco_repetido_aparece_uma_vez(

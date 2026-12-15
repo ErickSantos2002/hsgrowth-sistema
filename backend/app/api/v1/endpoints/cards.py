@@ -17,6 +17,9 @@ from app.api.deps import (
 )
 from app.core import realtime
 from app.services.card_service import CardService
+from app.schemas.card_person import CardPersonAdd, CardPersonResponse, CardPersonUpdate
+from app.schemas.person import PersonResponse
+from app.services.card_person_service import CardPersonService
 from app.schemas.card import (
     CardCloneRequest,
     CardCloneResponse,
@@ -1284,7 +1287,7 @@ def get_card_expanded(
     **Comportamento:**
     - Vincula a pessoa ao card através do campo person_id
     - Registra a ação no histórico de atividades
-    - Substitui a pessoa anterior se já houver uma vinculada
+    - Adiciona ao fim da lista de pessoas do negócio (não substitui as outras)
 
     **Erros:**
     - 404: Card ou pessoa não encontrados
@@ -1317,7 +1320,7 @@ async def link_person_to_card(
     - `card_id`: ID do card
 
     **Comportamento:**
-    - Remove a vinculação da pessoa do card (person_id = NULL)
+    - Desvincula a pessoa principal do negócio; a próxima da lista assume
     - Registra a ação no histórico de atividades
     - A pessoa não é deletada, apenas desvinculada do card
 
@@ -1338,6 +1341,100 @@ async def unlink_person_from_card(
     card = service.unlink_person_from_card(card_id, current_user)
 
     return {"message": "Pessoa desvinculada do card com sucesso", "card_id": card.id}
+
+
+def _resposta_pessoas(db: Session, card) -> List[CardPersonResponse]:
+    service = CardPersonService(db)
+    vinculos = service.listar(card)
+    destinatarios = {p.id for p in service.destinatarios(card)}
+    return [
+        CardPersonResponse(
+            id=v.id,
+            person_id=v.person_id,
+            position=v.position,
+            is_responsible=v.is_responsible,
+            is_destinatario=v.person_id in destinatarios,
+            person=PersonResponse.model_validate(v.person),
+        )
+        for v in vinculos
+    ]
+
+
+@router.get(
+    "/{card_id}/persons",
+    response_model=List[CardPersonResponse],
+    summary="Pessoas do negócio",
+    description="Pessoa 1, 2, 3… do card, em ordem, com o check de Responsável.",
+)
+async def listar_pessoas_do_card(
+    card_id: int,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+) -> Any:
+    card = CardService(db).get_card_by_id(card_id, current_user)
+    return _resposta_pessoas(db, card)
+
+
+@router.post(
+    "/{card_id}/persons",
+    response_model=List[CardPersonResponse],
+    summary="Vincular mais uma pessoa ao negócio",
+    description="Entra no fim da lista, sem o check de Responsável. 409 se já estiver no negócio.",
+)
+async def vincular_pessoa_ao_card(
+    card_id: int,
+    dados: CardPersonAdd,
+    current_user: User = Depends(require_not_viewer()),
+    db: Session = Depends(get_db),
+) -> Any:
+    exigir_card_do_dono_se_agente(db, current_user, card_id)
+    card = CardService(db).get_card_by_id(card_id, current_user)
+    CardPersonService(db).vincular(card, dados.person_id, current_user)
+    return _resposta_pessoas(db, card)
+
+
+@router.patch(
+    "/{card_id}/persons/{person_id}",
+    response_model=List[CardPersonResponse],
+    summary="Marcar responsável ou mudar a ordem",
+    description=(
+        "`is_responsible` liga/desliga o check; `mover` = subir/descer. Do Agendado em diante "
+        "não deixa desmarcar o último responsável (422)."
+    ),
+)
+async def atualizar_pessoa_do_card(
+    card_id: int,
+    person_id: int,
+    dados: CardPersonUpdate,
+    current_user: User = Depends(require_not_viewer()),
+    db: Session = Depends(get_db),
+) -> Any:
+    exigir_card_do_dono_se_agente(db, current_user, card_id)
+    card = CardService(db).get_card_by_id(card_id, current_user)
+    service = CardPersonService(db)
+    if dados.is_responsible is not None:
+        service.marcar_responsavel(card, person_id, dados.is_responsible, current_user)
+    if dados.mover is not None:
+        service.mover(card, person_id, dados.mover, current_user)
+    return _resposta_pessoas(db, card)
+
+
+@router.delete(
+    "/{card_id}/persons/{person_id}",
+    response_model=List[CardPersonResponse],
+    summary="Desvincular uma pessoa do negócio",
+    description="A pessoa continua no cadastro. Do Agendado em diante não deixa tirar o último responsável (422).",
+)
+async def desvincular_pessoa_do_card(
+    card_id: int,
+    person_id: int,
+    current_user: User = Depends(require_not_viewer()),
+    db: Session = Depends(get_db),
+) -> Any:
+    exigir_card_do_dono_se_agente(db, current_user, card_id)
+    card = CardService(db).get_card_by_id(card_id, current_user)
+    CardPersonService(db).desvincular(card, person_id, current_user)
+    return _resposta_pessoas(db, card)
 
 
 @router.get(

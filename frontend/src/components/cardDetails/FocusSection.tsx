@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import ReactDOM from "react-dom";
 import {
   Check,
   ChevronDown,
@@ -26,7 +25,8 @@ import {
 import StatusBadge from "./StatusBadge";
 import cardTaskService from "../../services/cardTaskService";
 import api4comService from "../../services/api4comService";
-import personService, { Person } from "../../services/personService";
+import SeletorLigacao from "./SeletorLigacao";
+import { GrupoLigacao, gruposDeLigacao, numeroUnico } from "../../utils/ligacao";
 import { Card } from "../../types";
 import { showSuccess, showError, showWarning } from "../../utils/toast";
 import { useConfirm } from "../../contexts/ConfirmContext";
@@ -83,30 +83,26 @@ const FocusSection: React.FC<FocusSectionProps> = ({ tasks, card, onUpdate, onOp
   const [rescheduleTaskId, setRescheduleTaskId] = useState<number | null>(null);
   const [rescheduleDate, setRescheduleDate] = useState("");
   const [rescheduleTime, setRescheduleTime] = useState("");
-  const [person, setPerson] = useState<Person | null>(null);
+  // Pessoas do negócio com telefone (para o botão Ligar e o "Para quem ligar?")
+  const [gruposLigacao, setGruposLigacao] = useState<GrupoLigacao[]>([]);
   const [callingTaskId, setCallingTaskId] = useState<number | null>(null);
   const [noShowTaskId, setNoShowTaskId] = useState<number | null>(null);
   const [phoneSelectTaskId, setPhoneSelectTaskId] = useState<number | null>(null);
   // Usa os dados que vem do backend, filtrando reuniões (têm seção própria)
   const activities = (tasks || []).filter((t) => t.task_type !== "meeting");
 
-  // Carrega dados da pessoa quando o card é carregado
+  // Carrega quem do negócio tem telefone (marca o botão Ligar quando ninguém tem)
   useEffect(() => {
-    const loadPersonData = async () => {
-      if (card.person_id) {
-        try {
-          const personData = await personService.getById(card.person_id);
-          setPerson(personData);
-        } catch (error) {
-          console.error("Erro ao carregar pessoa:", error);
-        }
-      } else {
-        setPerson(null);
-      }
-    };
-
-    loadPersonData();
+    if (!card.person_id) {
+      setGruposLigacao([]);
+      return;
+    }
+    gruposDeLigacao(card.id)
+      .then(setGruposLigacao)
+      .catch((error) => console.error("Erro ao carregar pessoas do negócio:", error));
   }, [card]);
+
+  const semTelefone = gruposLigacao.length === 0;
 
   /**
    * Retorna ícone do tipo de atividade
@@ -416,8 +412,8 @@ const FocusSection: React.FC<FocusSectionProps> = ({ tasks, card, onUpdate, onOp
 
   /**
    * Inicia o fluxo de chamada telefônica via API4COM.
-   * - 1 número disponível: abre confirmação direta.
-   * - 2+ números disponíveis: abre modal de seleção de número.
+   * - 1 número no negócio: abre confirmação direta.
+   * - 2+ números: abre o "Para quem ligar?".
    */
   const handleMakeCall = async (activityId: number) => {
     if (!card.person_id) {
@@ -425,46 +421,36 @@ const FocusSection: React.FC<FocusSectionProps> = ({ tasks, card, onUpdate, onOp
       return;
     }
 
-    // Busca pessoa fresca da API para garantir dados atualizados
-    let freshPerson: Person;
+    // Busca de novo para garantir números atualizados
+    let grupos: GrupoLigacao[];
     try {
-      freshPerson = await personService.getById(card.person_id);
+      grupos = await gruposDeLigacao(card.id);
     } catch {
-      showError("Erro ao carregar dados da pessoa");
+      showError("Erro ao carregar as pessoas do negócio");
+      return;
+    }
+    setGruposLigacao(grupos);
+
+    if (grupos.length === 0) {
+      showWarning("Nenhuma pessoa do negócio possui número de telefone cadastrado");
       return;
     }
 
-    // Monta a lista de números disponíveis com seus rótulos
-    const availableNumbers = [
-      freshPerson.phone && { label: "Principal", number: freshPerson.phone },
-      freshPerson.phone_whatsapp && { label: "WhatsApp", number: freshPerson.phone_whatsapp },
-      freshPerson.phone_commercial && { label: "Comercial", number: freshPerson.phone_commercial },
-      freshPerson.phone_alternative && { label: "Alternativo", number: freshPerson.phone_alternative },
-      freshPerson.phone_extra1 && { label: "Extra 1", number: freshPerson.phone_extra1 },
-      freshPerson.phone_extra2 && { label: "Extra 2", number: freshPerson.phone_extra2 },
-    ].filter(Boolean) as { label: string; number: string }[];
-
-    if (availableNumbers.length === 0) {
-      showWarning("A pessoa não possui nenhum número de telefone cadastrado");
-      return;
-    }
-
-    // Com apenas 1 número, mantém o fluxo de confirmação direta
-    if (availableNumbers.length === 1) {
-      const { number, label } = availableNumbers[0];
+    // Com 1 número no total, mantém a confirmação direta
+    const unico = numeroUnico(grupos);
+    if (unico) {
       const confirmed = await confirm({
         title: "Iniciar chamada",
-        message: `Ligar para ${freshPerson.name} no número ${number} (${label})?`,
+        message: `Ligar para ${unico.pessoa.name} no número ${unico.numero.number} (${unico.numero.label})?`,
         confirmText: "Ligar",
         isDanger: false,
       });
       if (!confirmed) return;
-      await executeCall(activityId, number);
+      await executeCall(activityId, unico.numero.number);
       return;
     }
 
-    // Com 2+ números, atualiza o state com dados frescos e abre o modal de seleção
-    setPerson(freshPerson);
+    // Com 2+ números, abre o "Para quem ligar?"
     setPhoneSelectTaskId(activityId);
   };
 
@@ -790,9 +776,9 @@ const FocusSection: React.FC<FocusSectionProps> = ({ tasks, card, onUpdate, onOp
                           {activity.task_type === "call" && (
                             <button
                               onClick={() => handleMakeCall(activity.id)}
-                              disabled={callingTaskId === activity.id || (!person?.phone && !person?.phone_whatsapp && !person?.phone_commercial && !person?.phone_alternative && !person?.phone_extra1 && !person?.phone_extra2)}
+                              disabled={callingTaskId === activity.id || semTelefone}
                               className="relative flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white shadow-md shadow-emerald-500/30 transition-all hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-60"
-                              title={!person?.phone && !person?.phone_whatsapp && !person?.phone_commercial && !person?.phone_alternative && !person?.phone_extra1 && !person?.phone_extra2 ? "Pessoa sem nenhum número cadastrado" : "Ligar agora"}
+                              title={semTelefone ? "Ninguém do negócio tem número cadastrado" : "Ligar agora"}
                             >
                               {callingTaskId === activity.id ? (
                                 <Loader2 size={14} className="animate-spin" />
@@ -800,7 +786,7 @@ const FocusSection: React.FC<FocusSectionProps> = ({ tasks, card, onUpdate, onOp
                                 <Phone size={14} />
                               )}
                               {/* Tracinho diagonal quando sem número */}
-                              {!person?.phone && !person?.phone_whatsapp && !person?.phone_commercial && !person?.phone_alternative && !person?.phone_extra1 && !person?.phone_extra2 && callingTaskId !== activity.id && (
+                              {semTelefone && callingTaskId !== activity.id && (
                                 <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
                                   <svg viewBox="0 0 24 24" className="h-full w-full" aria-hidden="true">
                                     <line x1="4" y1="4" x2="20" y2="20" stroke="white" strokeWidth="2.5" strokeLinecap="round" />
@@ -930,66 +916,18 @@ const FocusSection: React.FC<FocusSectionProps> = ({ tasks, card, onUpdate, onOp
         </div>
       )}
 
-      {/* Modal de seleção de número para ligação */}
-      {phoneSelectTaskId && person && ReactDOM.createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-lg border border-gray-200 dark:border-slate-700 bg-gray-100 dark:bg-slate-800 shadow-xl">
-            <div className="border-b border-gray-200 dark:border-slate-700 p-4">
-              <h3 className="flex items-center gap-2 text-lg font-semibold text-slate-900 dark:text-white">
-                <Phone size={20} className="text-blue-400" />
-                Selecionar número
-              </h3>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Para qual número deseja ligar para{" "}
-                <span className="font-medium text-slate-900 dark:text-white">{person.name}</span>?
-              </p>
-            </div>
-
-            <div className="space-y-2 p-4">
-              {[
-                person.phone && { label: "Principal", number: person.phone },
-                person.phone_whatsapp && { label: "WhatsApp", number: person.phone_whatsapp },
-                person.phone_commercial && { label: "Comercial", number: person.phone_commercial },
-                person.phone_alternative && { label: "Alternativo", number: person.phone_alternative },
-                person.phone_extra1 && { label: "Extra 1", number: person.phone_extra1 },
-                person.phone_extra2 && { label: "Extra 2", number: person.phone_extra2 },
-              ]
-                .filter(Boolean)
-                .map((item) => {
-                  const { label, number } = item as { label: string; number: string };
-                  return (
-                    <button
-                      key={label}
-                      onClick={() => {
-                        setPhoneSelectTaskId(null);
-                        executeCall(phoneSelectTaskId, number);
-                      }}
-                      disabled={callingTaskId === phoneSelectTaskId}
-                      className="flex w-full items-center gap-3 rounded-lg border border-blue-400/30 bg-blue-500/10 px-4 py-3 text-left transition-colors hover:border-blue-400/60 hover:bg-blue-500/20 disabled:opacity-50"
-                    >
-                      <Phone size={16} className="flex-shrink-0 text-blue-400" />
-                      <div>
-                        <p className="text-xs font-semibold uppercase tracking-wide text-blue-400">
-                          {label}
-                        </p>
-                        <p className="text-sm font-medium text-slate-900 dark:text-white">{number}</p>
-                      </div>
-                    </button>
-                  );
-                })}
-            </div>
-
-            <div className="border-t border-gray-200 dark:border-slate-700 p-4">
-              <button
-                onClick={() => setPhoneSelectTaskId(null)}
-                className="w-full rounded bg-gray-200 dark:bg-slate-700 px-4 py-2 text-sm font-medium text-slate-900 dark:text-white transition-colors hover:bg-gray-300 dark:hover:bg-slate-600"
-              >
-                Cancelar
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
+      {/* "Para quem ligar?" */}
+      {phoneSelectTaskId && (
+        <SeletorLigacao
+          grupos={gruposLigacao}
+          ocupado={callingTaskId === phoneSelectTaskId}
+          onEscolher={(_pessoa, numero) => {
+            const taskId = phoneSelectTaskId;
+            setPhoneSelectTaskId(null);
+            executeCall(taskId, numero);
+          }}
+          onFechar={() => setPhoneSelectTaskId(null)}
+        />
       )}
 
       {/* Modal de reagendamento */}

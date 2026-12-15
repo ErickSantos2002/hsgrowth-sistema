@@ -26,6 +26,7 @@ import { Card } from "../../types";
 import { ActivityActionsResult } from "../../hooks/useActivityActions";
 import { Button, BaseModal, Input, Select } from "../common";
 import StatusBadge from "../cardDetails/StatusBadge";
+import SeletorLigacao from "../cardDetails/SeletorLigacao";
 import {
   formatBrazilDateTime,
   extractBrazilDateForInput,
@@ -660,54 +661,18 @@ const FocusModeCard: React.FC<FocusModeCardProps> = ({
           </div>
         )}
 
-      {/* Modal de seleção de número de telefone */}
+      {/* "Para quem ligar?" */}
       {actions.phoneSelectState && (
-        <BaseModal
-          isOpen={true}
-          onClose={() => actions.setPhoneSelectState(null)}
-          title="Selecionar número"
-          subtitle={`Para qual número deseja ligar para ${actions.phoneSelectState.person.name}?`}
-          size="sm"
-        >
-          <div className="space-y-2">
-            {[
-              actions.phoneSelectState.person.phone && {
-                label: "Principal",
-                number: actions.phoneSelectState.person.phone,
-              },
-              actions.phoneSelectState.person.phone_whatsapp && {
-                label: "WhatsApp",
-                number: actions.phoneSelectState.person.phone_whatsapp,
-              },
-              actions.phoneSelectState.person.phone_commercial && {
-                label: "Comercial",
-                number: actions.phoneSelectState.person.phone_commercial,
-              },
-            ]
-              .filter(Boolean)
-              .map((item) => {
-                const { label, number } = item as { label: string; number: string };
-                return (
-                  <button
-                    key={label}
-                    onClick={() => {
-                      const { taskId, cardId } = actions.phoneSelectState!;
-                      actions.setPhoneSelectState(null);
-                      actions.executeCall(taskId, number, cardId);
-                    }}
-                    disabled={actions.loadingStates[actions.phoneSelectState!.taskId] === "call"}
-                    className="flex w-full items-center gap-3 rounded-lg border border-blue-400/30 bg-blue-500/10 px-4 py-3 text-left transition-colors hover:border-blue-400/60 hover:bg-blue-500/20 disabled:opacity-50"
-                  >
-                    <Phone size={16} className="flex-shrink-0 text-blue-400" />
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-blue-400">{label}</p>
-                      <p className="text-sm font-medium text-slate-900 dark:text-white">{number}</p>
-                    </div>
-                  </button>
-                );
-              })}
-          </div>
-        </BaseModal>
+        <SeletorLigacao
+          grupos={actions.phoneSelectState.grupos}
+          ocupado={actions.loadingStates[actions.phoneSelectState.taskId] === "call"}
+          onEscolher={(_pessoa, numero) => {
+            const { taskId, cardId } = actions.phoneSelectState!;
+            actions.setPhoneSelectState(null);
+            actions.executeCall(taskId, numero, cardId);
+          }}
+          onFechar={() => actions.setPhoneSelectState(null)}
+        />
       )}
     </div>
   );

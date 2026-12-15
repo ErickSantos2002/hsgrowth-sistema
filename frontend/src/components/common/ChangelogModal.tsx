@@ -25,6 +25,52 @@ interface ChangelogVersion {
  */
 const CHANGELOG: ChangelogVersion[] = [
   {
+    version: "1.11.42",
+    date: "14/12/2026",
+    entries: [
+      {
+        type: "fix",
+        text: "Informação de contato: os botões de ação de cada pessoa ocupam a largura toda da faixa.",
+      },
+    ],
+  },
+  {
+    version: "1.11.41",
+    date: "10/12/2026",
+    entries: [
+      {
+        type: "fix",
+        text: "Informação de contato: menu de cada pessoa não fica mais cortado e a seção não fecha a cada alteração.",
+      },
+      {
+        type: "fix",
+        text: "Card ganho/perdido: dá para abrir cada pessoa e ver os contatos.",
+      },
+    ],
+  },
+  {
+    version: "1.11.40",
+    date: "10/12/2026",
+    entries: [
+      {
+        type: "feature",
+        text: "Vendas: Informação de contato em lista — Pessoa 1, 2, 3… com o check Responsável.",
+      },
+      {
+        type: "feature",
+        text: "Para ir para Agendado: ao menos 1 responsável com nome, e-mail, cargo e área.",
+      },
+      {
+        type: "feature",
+        text: "Discador \"Para quem ligar?\": escolhe a pessoa e depois o número.",
+      },
+      {
+        type: "feature",
+        text: "Convite de reunião, lembretes e e-mail vão para os responsáveis.",
+      },
+    ],
+  },
+  {
     version: "1.11.39",
     date: "08/12/2026",
     entries: [
