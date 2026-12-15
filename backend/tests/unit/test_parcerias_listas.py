@@ -113,3 +113,9 @@ def test_empresa_indicada_por_hunter_ganha_a_origem(client, db, admin_headers):
                     headers=admin_headers)
     assert r.status_code == 201, r.text
     assert r.json()["origin"] == ORIGEM_HUNTER
+
+
+def test_empresa_sem_cnpj_nao_e_cadastrada(client, admin_headers):
+    r = client.post(URL_P, json={"name": "Dmap"}, headers=admin_headers)
+    assert r.status_code == 422
+    assert "CNPJ" in r.json()["detail"]

@@ -48,6 +48,8 @@ def _conferir_indicador(db: Session, partner_id, parceiro_id=None) -> None:
 
 def criar(db: Session, user: User, dados: ParceiroCreate) -> Partner:
     acesso.exigir_gestao(user)
+    if not dados.cnpj:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Informe o CNPJ da empresa.")
     acesso.conferir_responsavel(db, dados.hs_owner_id)
     _conferir_indicador(db, dados.indicated_by_partner_id)
     indicacoes.conferir_cnpj_livre(db, dados.cnpj)

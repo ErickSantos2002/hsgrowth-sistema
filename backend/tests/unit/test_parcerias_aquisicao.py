@@ -30,9 +30,9 @@ def test_vendedor_acompanha_o_parceiro_mas_nao_cadastra_nem_cria_acesso(client, 
     p = parceiro(db, hs_owner_id=vendedor.id)
     h = headers(vendedor)
 
-    resposta = client.put(f"{URL}/parceiros/{p.id}", json={"segment": "Transporte", "onboarding_date": "2026-11-03"}, headers=h)
+    resposta = client.put(f"{URL}/parceiros/{p.id}", json={"segment": "Logística e Transporte", "onboarding_date": "2026-11-03"}, headers=h)
     assert resposta.status_code == 200
-    assert resposta.json()["segment"] == "Transporte"
+    assert resposta.json()["segment"] == "Logística e Transporte"
     assert resposta.json()["onboarding_date"] is None   # qualificação é da gestão
     assert client.post(f"{URL}/parceiros/{p.id}/equipe", json={"name": "Ana"}, headers=h).status_code == 201
     assert client.post(f"{URL}/parceiros", json={"name": "Novo"}, headers=h).status_code == 403
@@ -62,7 +62,7 @@ def test_responsavel_hs_e_opcional_e_so_gestao_ou_vendedor(client, db, admin_hea
     assert trocar(vendedor.id).json()["hs_owner_id"] == vendedor.id
     assert trocar(sdr.id).status_code == 422
     assert trocar(None).json()["hs_owner_id"] is None
-    assert client.post(f"{URL}/parceiros", json={"name": "Novo", "hs_owner_id": sdr.id},
+    assert client.post(f"{URL}/parceiros", json={"name": "Novo", "cnpj": "11222333000181", "hs_owner_id": sdr.id},
                        headers=admin_headers).status_code == 422
 
 
@@ -75,7 +75,7 @@ def test_etapas_dos_dois_boards(client, admin_headers):
 
 
 def test_admin_cadastra_parceiro(client, admin_headers):
-    resposta = client.post(f"{URL}/parceiros", json={"name": "Dmap"}, headers=admin_headers)
+    resposta = client.post(f"{URL}/parceiros", json={"name": "Dmap", "cnpj": "11222333000181"}, headers=admin_headers)
 
     assert resposta.status_code == 201
     assert resposta.json()["stage"] == "potencial"

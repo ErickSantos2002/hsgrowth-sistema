@@ -79,10 +79,10 @@ def test_gestao_edita_para_cnpj_repetido_422_e_o_proprio_200(client, db, manager
 def test_dono_nao_troca_o_cnpj(client, db):
     p = parceiro(db, "Dmap", cnpj=CNPJ_B)
     dono = usuario(db, "partner", "dono@dmap.com", p)
-    r = client.put(f"{URL}/parceiros/{p.id}", headers=headers(dono), json={"cnpj": CNPJ_A, "region": "Sul"})
+    r = client.put(f"{URL}/parceiros/{p.id}", headers=headers(dono), json={"cnpj": CNPJ_A, "region": "PR,RS,SC"})
     assert r.status_code == 200, r.text
     db.refresh(p)
-    assert p.cnpj == CNPJ_B and p.region == "Sul"
+    assert p.cnpj == CNPJ_B and p.region == "PR,RS,SC"
 
 
 # ─── 6. Parceiro bloqueado não ganha acesso novo ────────────────────────────
