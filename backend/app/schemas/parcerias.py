@@ -9,6 +9,7 @@ from email_validator import EmailNotValidError, validate_email
 from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
 
 from app.schemas.acessos import ModoDeAcesso
+from app.services.parcerias import listas
 from app.services.parcerias.cnpj import cnpj_valido, normalizar_cnpj, so_digitos
 
 # Maior valor que cabe nas colunas Numeric(12, 2); acima disso o Postgres recusa.
@@ -108,6 +109,8 @@ def _uf_opcional(valor: Optional[str]) -> Optional[str]:
         return None
     if not re.fullmatch(r"[A-Z]{2}", valor):
         raise ValueError("UF com 2 letras")
+    if valor not in listas.UFS:
+        raise ValueError("UF inválida")
     return valor
 
 
@@ -459,6 +462,11 @@ class OportunidadeCreate(BaseModel):
     @classmethod
     def _validar_uf(cls, valor):
         return _obrigatorio(_uf_opcional(valor), "Informe a UF")
+
+    @model_validator(mode="after")
+    def _segmento_do_setor(self):
+        listas.conferir_segmento(self.sector, self.company_segment)
+        return self
 
 
 class OportunidadeUpdate(BaseModel):
