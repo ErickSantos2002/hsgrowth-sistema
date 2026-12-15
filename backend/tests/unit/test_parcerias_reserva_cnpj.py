@@ -74,3 +74,93 @@ def test_faixa_amarela_do_card_continua_so_com_parceiro_trabalhando(db):
     op.created_at = datetime.utcnow() - timedelta(days=20)
     db.commit()
     assert pv.avisos(db, cliente(db).id) == []
+
+
+# ─── Task 4: o parceiro pede, a gestão libera e a oportunidade nasce ─────────
+
+from app.models.cnpj_release_request import CnpjReleaseRequest  # noqa: E402
+from app.models.partner_opportunity import PartnerOpportunity  # noqa: E402
+from tests.unit.apoio_parcerias import CNPJ_B  # noqa: E402
+
+LIB = "/api/v1/parcerias/liberacoes-cnpj"
+NOVA = {"title": "Etilômetros", "deal_type": "Nova Venda", "sector": "Frigoríficos",
+        "relationship_type": "Prospect", "context": "Frota", "cnpj": CNPJ_A, "company_name": "Empresa A",
+        "company_city": "Chapecó", "company_state": "SC", "contact_name": "Ana Souza",
+        "contact_email": "ana@empresa.com", "contact_phone": "(49) 98888-7777"}
+
+
+def _parada(db, dono):
+    op = oportunidade(db, dono, last_activity_at=datetime.utcnow() - timedelta(days=20))
+    op.created_at = datetime.utcnow() - timedelta(days=20)
+    db.commit()
+    return op
+
+
+def test_parceiro_barrado_pede_e_gestao_libera(client, db, manager_headers):
+    antigo = parceiro(db, "Antigo")
+    _parada(db, antigo)
+    novo = parceiro(db, "Novo", cnpj=CNPJ_B)
+    h = headers(usuario(db, "partner", "dono@novo.com", novo))
+
+    barrado = client.post("/api/v1/parcerias/oportunidades", json=NOVA, headers=h)
+    assert barrado.status_code == 422
+
+    pedido = client.post(LIB, json={"kind": "criar_oportunidade", "reason": "O cliente me procurou",
+                                    "payload": NOVA}, headers=h)
+    assert pedido.status_code == 201, pedido.text
+    corpo = pedido.json()
+    assert corpo["status"] == "pendente" and "Antigo" not in corpo["blocked_with"]
+    assert corpo["empresa"] == "Empresa A" and corpo["parceiro"] == "Novo"
+    assert db.query(PartnerOpportunity).count() == 1
+
+    # A gestão vê com quem o CNPJ está.
+    [visto] = client.get(LIB, headers=manager_headers).json()["itens"]
+    assert "Antigo" in visto["blocked_with"] and "parado" in visto["blocked_with"]
+
+    lib = client.post(f"{LIB}/{corpo['id']}/liberar", json={"nota": "Falei com o Antigo"}, headers=manager_headers)
+    assert lib.status_code == 200, lib.text
+    assert lib.json()["opportunity_id"] is not None
+    db.expire_all()
+    p = db.query(CnpjReleaseRequest).get(corpo["id"])
+    nova = db.query(PartnerOpportunity).get(p.opportunity_id)
+    assert nova.partner_id == novo.id and nova.cnpj_liberado_por_id is not None
+    assert nova.cnpj_liberado_por_id != p.requested_by_id   # quem liberou foi a gestão
+    assert nova.eligibility_status == "em_analise"
+    assert db.query(PartnerOpportunity).count() == 2   # a antiga NÃO fecha sozinha
+
+
+def test_parceiro_ve_so_os_proprios_pedidos_e_filtro_por_origem(client, db, manager_headers):
+    _parada(db, parceiro(db, "Antigo"))
+    novo = parceiro(db, "Novo", cnpj=CNPJ_B)
+    h = headers(usuario(db, "partner", "dono@novo.com", novo))
+    r = client.post(LIB, json={"kind": "criar_oportunidade", "reason": "x", "payload": NOVA}, headers=h)
+    assert r.status_code == 201, r.text
+    # Repetir o pedido devolve o mesmo.
+    assert client.post(LIB, json={"kind": "criar_oportunidade", "reason": "x", "payload": NOVA},
+                       headers=h).json()["id"] == r.json()["id"]
+
+    assert client.get(LIB, headers=h).json()["total"] == 1
+    assert client.get(f"{LIB}?origem=parceiros", headers=manager_headers).json()["total"] == 1
+    assert client.get(f"{LIB}?origem=vendas", headers=manager_headers).json()["total"] == 0
+
+
+def test_cnpj_livre_nao_vira_pedido(client, db):
+    novo = parceiro(db, "Novo", cnpj=CNPJ_B)
+    h = headers(usuario(db, "partner", "dono@novo.com", novo))
+    r = client.post(LIB, json={"kind": "criar_oportunidade", "reason": "x", "payload": NOVA}, headers=h)
+    assert r.status_code == 422
+
+
+def test_vendedor_nao_pede_oportunidade_de_parceiro(client, db):
+    _parada(db, parceiro(db, "Antigo"))
+    vend = usuario(db, "salesperson", "v@hs.com")
+    r = client.post(LIB, json={"kind": "criar_oportunidade", "reason": "x", "payload": NOVA}, headers=headers(vend))
+    assert r.status_code == 403
+
+
+def test_parceiro_nao_pede_liberacao_de_card_de_vendas(client, db):
+    novo = parceiro(db, "Novo", cnpj=CNPJ_B)
+    h = headers(usuario(db, "partner", "dono@novo.com", novo))
+    r = client.post(LIB, json={"kind": "criar_card", "client_id": cliente(db).id, "reason": "x",
+                               "payload": {"title": "x"}}, headers=h)
+    assert r.status_code == 403
