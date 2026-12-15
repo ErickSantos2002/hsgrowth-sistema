@@ -5,6 +5,22 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.11.43] — 15/12/2026
+
+### Alterado
+- **Parcerias — listas fechadas (feedback da Klose):** UF da oportunidade em lista; Segmento passa a
+  depender do Setor (trocar o Setor limpa o Segmento que não serve). No parceiro, Tipo, Origem, Região
+  (várias UFs) e Setores em que atua (vários) viram listas. Empresa indicada por hunter recebe a origem
+  "Indicação de hunter" sozinha. Valores antigos em texto livre continuam até alguém trocar
+  (aparecem como "(antigo)" ou "Antes: ...").
+- **Novo Parceiro:** CNPJ obrigatório e validado; Responsável H&S (opcional) já no cadastro.
+
+### Adicionado
+- **Empresa preenchida pelo CNPJ:** na Nova Oportunidade, depois do Consultar, razão social, cidade, UF
+  e um Setor sugerido pelo CNAE vêm da Receita (só nos campos vazios). No Novo Parceiro, o nome.
+  Rota nova `GET /parcerias/cnpj/{cnpj}/dados` (não conta no limite de consultas).
+- **Aba Oportunidades do parceiro:** os contadores por etapa abrem a lista das oportunidades.
+
 ## [1.11.42] — 14/12/2026
 
 ### Corrigido
