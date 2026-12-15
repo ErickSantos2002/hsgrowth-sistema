@@ -16,6 +16,7 @@ import StatusDoAcesso from "../../components/acessos/StatusDoAcesso";
 import AcoesDoConvite from "../../components/acessos/AcoesDoConvite";
 import { useConfirm } from "../../contexts/ConfirmContext";
 import { useAuth } from "../../hooks/useAuth";
+import { podeSair, useAvisoAoSair } from "../../hooks/useAvisoAoSair";
 import { showError, showSuccess, showWarning } from "../../utils/toast";
 import { maskCPF } from "../../utils/formatters";
 import userService from "../../services/userService";
@@ -111,6 +112,12 @@ export default function ParceiroDetalhe() {
     carregar();
   }, [carregar]);
 
+  // Campos que mudaram em relação ao salvo. Desfazer a edição na mão volta a "limpo".
+  const salvo = parceiro ? (formDoParceiro(parceiro) as Record<string, unknown>) : null;
+  const alterados = salvo ? Object.entries(form).filter(([k, v]) => v !== salvo[k]) : [];
+  const sujo = podeEditar && alterados.length > 0;
+  useAvisoAoSair(sujo);
+
   if (!parceiro) return <LoadingSpinner />;
 
   const ativo = parceiro.stage === "ativo";
@@ -125,13 +132,10 @@ export default function ParceiroDetalhe() {
 
   const salvar = async () => {
     // Manda só o que mudou: um dado antigo fora da regra (ex.: telefone curto,
-    // de antes da validação) não pode travar o Salvar de outra seção.
-    const salvo = formDoParceiro(parceiro) as Record<string, unknown>;
+    // de antes da validação) não pode travar o Salvar.
     try {
       const dados = Object.fromEntries(
-        Object.entries(form)
-          .filter(([k, v]) => v !== salvo[k])
-          .map(([k, v]) => [k, typeof v === "string" && v.trim() === "" ? null : v])
+        alterados.map(([k, v]) => [k, typeof v === "string" && v.trim() === "" ? null : v])
       ) as ParceiroForm;
       preencher(await parceriasService.atualizarParceiro(id, dados));
       showSuccess("Parceiro salvo.");
@@ -278,7 +282,7 @@ export default function ParceiroDetalhe() {
       <div className="flex-shrink-0 border-b border-gray-200 bg-white px-6 py-4 dark:border-slate-700/50 dark:bg-slate-900/50">
         <div className="flex items-center gap-4">
           <button
-            onClick={() => navigate("/parcerias/aquisicao")}
+            onClick={() => podeSair(sujo) && navigate("/parcerias/aquisicao")}
             className="rounded-lg p-2 transition-colors hover:bg-gray-100 dark:hover:bg-slate-800/50"
             title="Voltar para o board"
           >
@@ -362,9 +366,12 @@ export default function ParceiroDetalhe() {
           <ExpandableSection title="Programa de Parceiros" icon={<ShieldCheck size={18} />}>
             <div className="space-y-3">
               <FormField label="Tipo"><Input value={ehHunterCard ? "Hunter" : "Empresa"} disabled readOnly /></FormField>
-              <FormField label={parceiro.cpf ? "CPF" : "CNPJ"}>
-                <Input value={parceiro.cpf ? maskCPF(parceiro.cpf) : paraTela("cnpj", parceiro.cnpj)} disabled readOnly />
-              </FormField>
+              {/* O CNPJ fica só em "Dados do parceiro"; aqui só o CPF do hunter pessoa física. */}
+              {parceiro.cpf && (
+                <FormField label="CPF">
+                  <Input value={maskCPF(parceiro.cpf)} disabled readOnly />
+                </FormField>
+              )}
               {veChavePix && (
                 <FormField label="Chave PIX">
                   <Input {...propsDeTexto(form, setForm, "pix_key", !podeEditar || user?.role === "finance")} maxLength={140} placeholder="Não informada" />
@@ -390,7 +397,6 @@ export default function ParceiroDetalhe() {
                 )}
               </FormField>
               )}
-              {podeEditar && (gestao || meuCard) && <Button onClick={salvar} fullWidth>Salvar</Button>}
               <FormField label="Termos aceitos em">
                 <Input
                   value={parceiro.terms_accepted_at ? new Date(parceiro.terms_accepted_at).toLocaleDateString("pt-BR") : "Pendente"}
@@ -412,7 +418,6 @@ export default function ParceiroDetalhe() {
                 </FormField>
               ))}
               <CamposDeListaDoParceiro form={form} setForm={setForm} salvo={parceiro} disabled={!podeEditar} />
-              {podeEditar && <Button onClick={salvar} fullWidth disabled={!form.name?.trim() || temErro(erros)}>Salvar</Button>}
             </div>
           </ExpandableSection>
 
@@ -454,7 +459,6 @@ export default function ParceiroDetalhe() {
                   onChange={(e) => setForm({ ...form, onboarding_date: e.target.value })}
                 />
               </FormField>
-              {gestao && <Button onClick={salvar} fullWidth>Salvar</Button>}
             </div>
           </ExpandableSection>
 
@@ -549,6 +553,18 @@ export default function ParceiroDetalhe() {
                 </div>
               </div>
             </ExpandableSection>
+          )}
+
+          {/* Um Salvar só, fixo no pé da coluna: aparece quando há alteração e some ao salvar,
+              descartar ou desfazer na mão. Quem não pode editar nunca vê. */}
+          {sujo && (
+            <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap items-center justify-between gap-2 border-t border-amber-500/40 bg-amber-50 px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] dark:bg-slate-900">
+              <span className="text-sm font-medium text-amber-700 dark:text-amber-400">Alterações não salvas</span>
+              <span className="flex gap-2">
+                <Button size="sm" variant="secondary" onClick={() => setForm(formDoParceiro(parceiro))}>Descartar</Button>
+                <Button size="sm" onClick={salvar} disabled={!form.name?.trim() || temErro(erros)}>Salvar</Button>
+              </span>
+            </div>
           )}
         </div>
 
