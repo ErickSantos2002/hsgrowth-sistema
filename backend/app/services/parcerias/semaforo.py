@@ -288,15 +288,17 @@ def situacao(db: Session, cnpj: str, ignorar_oportunidade_id: Optional[int] = No
 
 
 def protecao_de_parceiro(db: Session, cnpj: str, agora: Optional[datetime] = None,
-                         regras: Optional[Regras] = None) -> List[Registro]:
+                         regras: Optional[Regras] = None,
+                         motivos: Tuple[str, ...] = ("em_negociacao",)) -> List[Registro]:
     """
-    Oportunidades de parceiro em negociação com exatamente este CNPJ (faixa e
-    bloqueio em Vendas). Oportunidade ganha ou perdida não segura o vendedor.
+    Oportunidades de parceiro abertas com exatamente este CNPJ. Padrão: só em negociação
+    (faixa amarela no card de Vendas). A trava de Vendas pede também as paradas.
+    Oportunidade ganha ou perdida não segura o vendedor.
     """
     agora = agora or datetime.utcnow()
     regras = regras or regras_do_banco(db)
     return [r for r in _oportunidades(db, cnpj[:8], agora, regras=regras)
-            if r.cnpj == cnpj and r.motivo == "em_negociacao"]
+            if r.cnpj == cnpj and r.motivo in motivos]
 
 
 def protecao_de_vendas(db: Session, cnpj: str, user_id: int, ignorar_card_id: Optional[int] = None,
