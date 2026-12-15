@@ -30,12 +30,19 @@ export const BOARDS_PARCERIAS: BoardParceria[] = [
   },
 ];
 
-/** As situações do board de Aquisição (mudam sozinhas ou pelo botão Bloquear; o backend manda a lista em /etapas). */
+/**
+ * As situações do board de Aquisição. Mudam sozinhas (convite, aceite dos termos, primeiro uso
+ * do canal) ou pelos botões Bloquear e Perdido; o backend manda a lista em /etapas.
+ * Ativo = aceitou os termos; Ativado = já usou o canal.
+ */
 export const ETAPAS_AQUISICAO = [
   { codigo: "potencial", nome: "Potencial", cor: COLORS.board.gray },
   { codigo: "convidado", nome: "Convidado", cor: COLORS.board.amber },
+  { codigo: "ativo", nome: "Ativo", cor: COLORS.board.blue },
   { codigo: "ativado", nome: "Ativado", cor: COLORS.board.green },
   { codigo: "bloqueado", nome: "Bloqueado", cor: COLORS.board.red },
+  // Vermelho como o Perdido do Pipeline (corDaEtapa serve os dois boards).
+  { codigo: "perdido", nome: "Perdido", cor: COLORS.board.red },
 ];
 
 /** Cor da coluna/etapa: as situações de Aquisição têm cor própria; no Pipeline, verde no Ganho, vermelho no Perdido, azul no resto. */
@@ -72,10 +79,11 @@ export const QUALIFICACAO_OPCOES = [
   { value: "nao_aderente", label: "Não aderente" },
 ];
 
+/** O que fez o parceiro virar Ativado (o primeiro uso do canal). */
 export const EVIDENCIA_LABEL: Record<string, string> = {
-  oportunidade_validada: "Oportunidade validada",
-  proposta_enviada: "Proposta enviada",
-  primeira_venda: "Primeira venda",
+  oportunidade_validada: "Primeira oportunidade validada",
+  proposta_enviada: "Primeira proposta enviada",
+  primeira_venda: "Primeira venda confirmada",
 };
 
 export const ELEGIBILIDADE_LABEL: Record<string, string> = {

@@ -20,7 +20,7 @@ from app.schemas.parcerias import (
     ProdutoItemCreate,
     ProdutoItemUpdate,
 )
-from app.services.parcerias import acesso, atividades, clientes, comissoes, listas, semaforo
+from app.services.parcerias import acesso, atividades, clientes, comissoes, listas, semaforo, situacao
 from app.services.parcerias.etapas import (
     ETAPAS_OPORTUNIDADE,
     TravaError,
@@ -29,6 +29,9 @@ from app.services.parcerias.etapas import (
 )
 
 ELEGIBILIDADE = {"em_analise": "Em análise", "validada": "Validada", "rejeitada": "Rejeitada"}
+# Chegar a qualquer destas etapas conta como "proposta enviada" para ativar o parceiro
+# (pular Proposta direto para Negociação também conta).
+ETAPAS_COM_PROPOSTA = ("proposta", "negociacao", "aguardando_pedido", "ganho")
 # Campos que não podem ficar vazios na edição (a tela manda campo apagado como null).
 OBRIGATORIOS = {
     "title": "Título", "deal_type": "Tipo de negócio", "sector": "Setor",
@@ -137,8 +140,8 @@ def criar(db: Session, user: User, dados: OportunidadeCreate) -> PartnerOpportun
             raise _422("Escolha o parceiro da oportunidade.")
         partner_id = acesso.buscar_parceiro(db, user, dados.partner_id).id
     dono = db.query(Partner).filter(Partner.id == partner_id).first()
-    if not dono or dono.is_deleted or dono.stage == "bloqueado":
-        raise _422("Parceiro bloqueado não registra oportunidade.")
+    if not dono or dono.is_deleted or dono.stage in ("bloqueado", "perdido"):
+        raise _422("Parceiro bloqueado ou perdido não registra oportunidade.")
     _conferir_vendedor(db, partner_id, dados.seller_member_id)
     # Semáforo de novo no servidor (não conta no limite nem entra no histórico).
     s = semaforo.situacao(db, dados.cnpj)
@@ -261,6 +264,8 @@ def mover(db: Session, user: User, opportunity_id: int, req: MoverRequest) -> Pa
                 db, op, f"Saiu de Ganho para {nome_da_etapa(ETAPAS_OPORTUNIDADE, req.stage)}")
         if origem == "perdido":
             op.loss_reason = op.loss_detail = None
+        if req.stage in ETAPAS_COM_PROPOSTA:
+            situacao.registrar_uso(db, op, "proposta_enviada", user)
         atividades.registrar_evento(
             db, user,
             f"Etapa: {nome_da_etapa(ETAPAS_OPORTUNIDADE, origem)} → {nome_da_etapa(ETAPAS_OPORTUNIDADE, req.stage)}",
@@ -293,6 +298,8 @@ def definir_elegibilidade(db: Session, user: User, opportunity_id: int,
     if nota:
         descricao += f" — {nota}"
     atividades.registrar_evento(db, user, descricao, opportunity_id=op.id)
+    if req.status == "validada":
+        situacao.registrar_uso(db, op, "oportunidade_validada", user)
     db.commit()
     db.refresh(op)
     return op
@@ -321,6 +328,7 @@ def confirmar_ganho(db: Session, user: User, opportunity_id: int, req: GanhoRequ
         op.won_confirmed_by_id = user.id
         atividades.registrar_evento(db, user, "Ganho confirmado", opportunity_id=op.id)
         comissoes.gerar(db, op, agora)
+        situacao.registrar_uso(db, op, "primeira_venda", user)
     else:
         motivo = (req.motivo or "").strip()
         if not motivo:

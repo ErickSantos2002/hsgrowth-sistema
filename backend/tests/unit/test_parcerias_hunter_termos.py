@@ -54,7 +54,7 @@ def test_aceite_ativa_e_notifica(client, db, manager_headers):
     assert r.status_code == 200, r.text
     db.expire_all()
     p = db.query(Partner).get(p.id)
-    assert p.stage == "ativado" and p.activated_at and p.terms_accepted_at
+    assert p.stage == "ativo" and p.terms_accepted_at and p.activated_at is None
     ac = db.query(PartnerTermsAcceptance).one()
     assert (ac.partner_id, ac.user_id, ac.ip_address) == (p.id, dono.id, "203.0.113.9")
     notas = db.query(Notification).filter(Notification.notification_type == "parceria_ativada").all()
@@ -79,7 +79,7 @@ def test_versao_nova_exige_novo_aceite(client, db, manager_headers):
     assert client.get(f"{URL}/oportunidades", headers=h).status_code == 403
     assert client.post(f"{URL}/termos/aceitar", headers=h).status_code == 200
     db.expire_all()
-    assert db.query(Partner).get(p.id).stage == "ativado"
+    assert db.query(Partner).get(p.id).stage == "ativo"
     assert db.query(PartnerTermsAcceptance).count() == 2
 
 
@@ -132,7 +132,7 @@ def test_hunter_aceita_e_deixa_de_ser_barrado(client, db, manager_headers):
     h = headers(h_user)
     r = client.post(f"{URL}/termos/aceitar", headers=h)
     assert r.status_code == 200, r.text
-    assert r.json()["ok"] is True and r.json()["stage"] == "ativado"
+    assert r.json()["ok"] is True and r.json()["stage"] == "ativo"
     assert client.get(f"{URL}/termos/pendente", headers=h).json() == {"pendente": False}
 
 
@@ -163,7 +163,7 @@ def test_falha_na_notificacao_nao_quebra_o_aceite(client, db, manager_headers, m
     r = client.post(f"{URL}/termos/aceitar", headers=headers(dono))
     assert r.status_code == 200, r.text
     db.expire_all()
-    assert db.query(Partner).get(p.id).stage == "ativado"
+    assert db.query(Partner).get(p.id).stage == "ativo"
     assert db.query(PartnerTermsAcceptance).count() == 1
 
 

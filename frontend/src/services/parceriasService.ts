@@ -13,6 +13,8 @@ export interface Etapa {
 export interface EtapasParcerias {
   aquisicao: Etapa[];
   oportunidades: Etapa[];
+  /** Motivos do Perdido do parceiro (só a gestão marca). */
+  motivos_perda_parceiro?: string[];
 }
 
 export interface ParceiroForm {
@@ -528,6 +530,8 @@ export interface DashHS extends DashSecoes {
   visao: "hs"; vendas: DashVendas;
   ranking_empresas: DashRankingEmpresa[]; ranking_hunters: DashRankingHunter[];
   paradas: DashCarteiraItem[]; comissoes: DashComissoes; riscos: DashRiscosHS;
+  /** Klose, Regra 2: empresas Ativas (aceitaram os termos) e Ativadas (já usaram o canal), hoje. */
+  situacoes?: Record<string, number>;
 }
 export type DashboardParcerias = DashVendedor | DashEmpresa | DashHunter | DashHS;
 export interface DashFiltroItem { id: number; nome: string }
@@ -597,6 +601,14 @@ const parceriasService = {
   },
   async desbloquear(id: number) {
     return (await api.post<Parceiro>(`${BASE}/parceiros/${id}/desbloquear`)).data;
+  },
+  /** Marca o parceiro como Perdido (só a gestão). */
+  async perderParceiro(id: number, motivo: string, detalhe?: string) {
+    return (await api.post<Parceiro>(`${BASE}/parceiros/${id}/perder`, { motivo, detalhe: detalhe || null })).data;
+  },
+  /** Reabre o Perdido: volta para a situação calculada (Potencial, Convidado, Ativo ou Ativado). */
+  async reabrirParceiro(id: number) {
+    return (await api.post<Parceiro>(`${BASE}/parceiros/${id}/reabrir`)).data;
   },
 
   // Termos do Programa

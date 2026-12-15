@@ -5,6 +5,30 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.11.45] — 15/12/2026
+
+### Alterado
+- **Aquisição de Parceiros — Ativo x Ativado (feedback da Klose):** aceitar os termos agora deixa o
+  parceiro **Ativo**; ele vira **Ativado** sozinho no primeiro uso do canal (oportunidade validada,
+  oportunidade em Proposta ou além, ou venda confirmada), com a data e o motivo no cabeçalho do card.
+  O dashboard da H&S mostra Parceiros ativos e Parceiros ativados, e "Empresas paradas" passa a
+  incluir as ativas sem uso.
+- **Card do parceiro:** CNPJ só em "Dados do parceiro"; os três botões Salvar viram uma faixa
+  "Alterações não salvas · Descartar · Salvar" no pé da coluna, que só aparece quando há alteração;
+  sair do card com alteração pendente pergunta antes. Equipe e Acessos ao CRM viram um bloco só,
+  "Equipe", com etiqueta Responsável da empresa / Vendedor.
+
+### Adicionado
+- **Parceiro Perdido:** admin e gerente marcam com motivo (Sem interesse, Não assinou os termos, Sem
+  perfil, Outro) e detalhe opcional; Reabrir volta para a situação calculada. Parceiro Perdido não
+  registra oportunidade.
+- **Alerta:** parceiro ativo há 30 dias sem nenhuma oportunidade avisa o Responsável H&S (ou os admins)
+  pelo sino e e-mail, no mesmo interruptor do convite (renomeado "Convite e parceiro sem uso").
+
+### Dados
+- Sem migration. No homo, rodar `python scripts/parcerias/ativo_x_ativado.py --dry` e depois sem
+  `--dry` (parceiros "ativado" sem evidência de uso viram "ativo").
+
 ## [1.11.44] — 15/12/2026
 
 ### Corrigido

@@ -129,13 +129,13 @@ def _ultimas_datas(db: Session, partner_ids: List[int]) -> Tuple[Dict[int, datet
 
 def _situacao_parada(p: Partner, venda: Optional[datetime], atividade: Optional[datetime],
                      agora: datetime) -> Tuple[Optional[datetime], Optional[int], bool]:
-    """(última atividade, dias parada, parada?). Só empresa ativada conta como parada."""
+    """(última atividade, dias parada, parada?). Só empresa ativa ou ativada conta como parada."""
     ultima = max((d for d in (venda, atividade) if d is not None), default=None)
     if ultima is None:
-        # Sem oportunidade nem venda: conta desde a ativação (ou o cadastro).
-        ultima = p.activated_at or p.created_at
+        # Sem oportunidade nem venda: conta desde a ativação, o aceite dos termos ou o cadastro.
+        ultima = p.activated_at or p.terms_accepted_at or p.created_at
     dias = (agora - ultima).days if ultima is not None else None
-    return ultima, dias, p.stage == "ativado" and dias is not None and dias >= DIAS_PARADA
+    return ultima, dias, p.stage in ("ativo", "ativado") and dias is not None and dias >= DIAS_PARADA
 
 
 def _carteira(db: Session, indicados: List[Partner], de, ate, com_prazo: bool,
@@ -300,7 +300,7 @@ def painel_hs(db: Session, user: User, de, ate, hunter_id: Optional[int] = None,
                                     **_bloco_vendas(pares)})
     ranking_hunters.sort(key=_ordem_ranking)
 
-    candidatas = [p for p in escopo.values() if p.kind == "empresa" and p.stage == "ativado"]
+    candidatas = [p for p in escopo.values() if p.kind == "empresa" and p.stage in ("ativo", "ativado")]
     ult_venda, ult_ativ = _ultimas_datas(db, [p.id for p in candidatas])
     itens = []
     for p in candidatas:
@@ -318,6 +318,11 @@ def painel_hs(db: Session, user: User, de, ate, hunter_id: Optional[int] = None,
         "evolucao": _evolucao(db, escopo.keys(), ate, agora),
         "ranking_empresas": ranking_empresas[:MAX_RANKING], "ranking_hunters": ranking_hunters[:MAX_RANKING],
         "paradas": paradas[:MAX_RANKING],
+        # Klose, Regra 2: Ativo = aceitou os termos; Ativado = já usou o canal.
+        "situacoes": {
+            s: sum(1 for p in escopo.values() if p.kind == "empresa" and p.stage == s)
+            for s in ("ativo", "ativado")
+        },
         "comissoes": _comissoes(db, user, de, ate, list(escopo) if filtrado else None),
         **_secoes(db, secoes.Escopo(tuple(escopo)), de, ate, agora, da_hs=True),
     }

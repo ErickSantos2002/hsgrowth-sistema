@@ -4,6 +4,8 @@ Alertas do Programa de Parceiros (Entrega 4), uma vez por dia às 8h.
 1. Oportunidade perto de perder a proteção do CNPJ (3 dias antes) e no dia em
    que perdeu. Registrar atividade muda a data de queda e abre um ciclo novo.
 2. Empresa ou hunter convidado que não aceitou os termos: do dia 23 e no dia 30.
+3. Parceiro Ativo (aceitou os termos) há 30 dias sem nenhuma oportunidade (Klose,
+   Regra 2): uma vez por parceiro, no mesmo interruptor do convite.
 
 Sino + e-mail. O e-mail só sai quando o aviso do sino foi criado (preferência
 ligada, login ativo, ainda não avisado com a mesma referência): reiniciar a API
@@ -138,7 +140,7 @@ def avisar_protecao(db: Session, agora: datetime) -> int:
 
     total = 0
     for op in ops:
-        if op.partner is not None and op.partner.stage == "bloqueado":
+        if op.partner is not None and op.partner.stage in ("bloqueado", "perdido"):
             continue
         cai = data_de_queda(prazos.get(op.id, []), [op.last_activity_at, op.created_at], dias=dias)
         texto = _texto_protecao(op, cai, agora, dias) if cai else None
@@ -202,6 +204,34 @@ def avisar_convites(db: Session, agora: datetime) -> int:
     return total
 
 
+# ─── 3. Ativo sem uso (Klose, Regra 2) ───────────────────────────────────────
+
+DIAS_ATIVO_SEM_USO = 30
+
+
+def avisar_ativos_sem_uso(db: Session, agora: datetime) -> int:
+    """Aceitou os termos há 30 dias e não registrou nenhuma oportunidade. Avisa uma vez."""
+    total = 0
+    for p in db.query(Partner).filter(Partner.is_deleted.is_(False), Partner.stage == "ativo",
+                                      Partner.terms_accepted_at.isnot(None)).all():
+        dias = (dia_local(agora) - dia_local(p.terms_accepted_at)).days
+        if not (DIAS_ATIVO_SEM_USO <= dias < DIAS_ATIVO_SEM_USO + JANELA.days):
+            continue
+        tem_oportunidade = db.query(PartnerOpportunity.id).filter(
+            PartnerOpportunity.partner_id == p.id, PartnerOpportunity.is_deleted.is_(False)).first()
+        if tem_oportunidade:
+            continue
+        titulo = "Parceiro ativo há 30 dias sem oportunidade"
+        mensagem = (f"{p.name} aceitou os termos em {(p.terms_accepted_at + BRASILIA):%d/%m} e ainda não "
+                    "registrou nenhuma oportunidade. Vale um contato de acompanhamento.")
+        responsavel = _usuario(db, p.hs_owner_id)
+        hs = [responsavel] if responsavel and responsavel.is_active and not responsavel.is_deleted else _admins(db)
+        for u in _sem_repetir(hs):
+            total += _avisar(db, u, "parcerias_convite", titulo, mensagem,
+                             f"/parcerias/aquisicao/{p.id}", f"parc_ativo_sem_uso:{p.id}")
+    return total
+
+
 def avisar_parcerias(db: Session, agora: datetime) -> int:
-    """O job diário: os dois alertas."""
-    return avisar_protecao(db, agora) + avisar_convites(db, agora)
+    """O job diário: os três alertas."""
+    return avisar_protecao(db, agora) + avisar_convites(db, agora) + avisar_ativos_sem_uso(db, agora)

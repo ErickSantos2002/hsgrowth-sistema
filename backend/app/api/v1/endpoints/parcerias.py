@@ -57,6 +57,7 @@ from app.schemas.parcerias import (
     HunterResponse,
     IndicacaoCreate,
     IndicacaoResponse,
+    PerdaParceiroRequest,
     ProdutoCatalogo,
     ProdutoItemCreate,
     ProdutoItemResponse,
@@ -68,10 +69,10 @@ from app.schemas.parcerias import (
 )
 from app.schemas.acessos import ConviteRequest, ConviteResponse
 from app.services import cnpj_lookup_service, tokens_de_acesso
-from app.services.parcerias import acesso, atividades, bloqueio, comissoes, dashboard, hunters, indicacoes, oportunidades, parceiros, respostas, termos
+from app.services.parcerias import acesso, atividades, bloqueio, comissoes, dashboard, hunters, indicacoes, oportunidades, parceiros, perda, respostas, termos
 from app.services.parcerias import cnae_setor
 from app.services.parcerias.cnpj import normalizar_cnpj
-from app.services.parcerias.etapas import ETAPAS_AQUISICAO, ETAPAS_OPORTUNIDADE
+from app.services.parcerias.etapas import ETAPAS_AQUISICAO, ETAPAS_OPORTUNIDADE, MOTIVOS_PERDA_PARCEIRO
 
 router = APIRouter()
 
@@ -81,6 +82,7 @@ def etapas_dos_boards():
     return EtapasResponse(
         aquisicao=[EtapaOut(codigo=e.codigo, nome=e.nome) for e in ETAPAS_AQUISICAO],
         oportunidades=[EtapaOut(codigo=e.codigo, nome=e.nome) for e in ETAPAS_OPORTUNIDADE],
+        motivos_perda_parceiro=list(MOTIVOS_PERDA_PARCEIRO),
     )
 
 
@@ -181,6 +183,18 @@ def bloquear_parceiro(partner_id: int, db: Session = Depends(get_db),
 def desbloquear_parceiro(partner_id: int, db: Session = Depends(get_db),
                          current_user: User = Depends(get_current_active_user)):
     return respostas.parceiro_out(db, bloqueio.desbloquear(db, current_user, partner_id), current_user)
+
+
+@router.post("/parceiros/{partner_id}/perder", response_model=ParceiroResponse)
+def perder_parceiro(partner_id: int, req: PerdaParceiroRequest, db: Session = Depends(get_db),
+                    current_user: User = Depends(get_current_active_user)):
+    return respostas.parceiro_out(db, perda.perder(db, current_user, partner_id, req), current_user)
+
+
+@router.post("/parceiros/{partner_id}/reabrir", response_model=ParceiroResponse)
+def reabrir_parceiro(partner_id: int, db: Session = Depends(get_db),
+                     current_user: User = Depends(get_current_active_user)):
+    return respostas.parceiro_out(db, perda.reabrir(db, current_user, partner_id), current_user)
 
 
 @router.get("/parceiros", response_model=List[ParceiroResponse])

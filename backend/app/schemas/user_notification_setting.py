@@ -22,7 +22,7 @@ class UserNotificationSettingResponse(BaseModel):
     reuniao_15min: bool = Field(description="Aviso 15 minutos antes de reunião")
     popup_navegador: bool = Field(description="Pop-up do navegador além do sino")
     parcerias_protecao: bool = Field(default=True, description="Parcerias: proteção do CNPJ da oportunidade")
-    parcerias_convite: bool = Field(default=True, description="Parcerias: convite sem ativação")
+    parcerias_convite: bool = Field(default=True, description="Parcerias: convite e parceiro sem uso")
     quadros_servico: List[int] = Field(default_factory=list, description="Boards de Serviço acompanhados")
     created_at: datetime
     updated_at: datetime

@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
-  ArrowLeft, Ban, Building2, CheckCircle2, ClipboardCheck, FileSignature, KeyRound, ShieldCheck, Trello, UserCheck, UserX, Users, XCircle,
+  ArrowLeft, Ban, BadgeCheck, Building2, CheckCircle2, ClipboardCheck, FileSignature, KeyRound, RotateCcw, ShieldCheck, ThumbsDown, Trello, UserCheck, UserX, Users, XCircle,
 } from "lucide-react";
 import { Button, FormField, Input, LoadingSpinner, SelectMenu } from "../../components/common";
 import ExpandableSection from "../../components/cardDetails/ExpandableSection";
 import AbasDoCard from "../../components/parcerias/AbasDoCard";
 import ContratoDoParceiro from "../../components/parcerias/ContratoDoParceiro";
 import EtapasParceria from "../../components/parcerias/EtapasParceria";
+import PerderParceiroModal from "../../components/parcerias/PerderParceiroModal";
 import CamposDeListaDoParceiro from "../../components/parcerias/CamposDeListaDoParceiro";
 import { errosDoForm, paraTela, propsDeTexto } from "../../components/parcerias/campos";
 import FormularioDeAcesso, { type DadosDoAcesso } from "../../components/acessos/FormularioDeAcesso";
@@ -15,6 +16,7 @@ import StatusDoAcesso from "../../components/acessos/StatusDoAcesso";
 import AcoesDoConvite from "../../components/acessos/AcoesDoConvite";
 import { useConfirm } from "../../contexts/ConfirmContext";
 import { useAuth } from "../../hooks/useAuth";
+import { podeSair, useAvisoAoSair } from "../../hooks/useAvisoAoSair";
 import { showError, showSuccess, showWarning } from "../../utils/toast";
 import { maskCPF } from "../../utils/formatters";
 import userService from "../../services/userService";
@@ -67,9 +69,14 @@ export default function ParceiroDetalhe() {
   const [usuariosHs, setUsuariosHs] = useState<{ value: string; label: string }[]>([]);
   const [novoMembro, setNovoMembro] = useState({ name: "", email: "", phone: "" });
   const [darAcessoA, setDarAcessoA] = useState<number | null>(null);
+  // Formulário de adicionar na Equipe: vendedor (padrão) ou responsável da empresa (só a gestão).
+  const [novoTipo, setNovoTipo] = useState<"vendedor" | "responsavel">("vendedor");
   // Aba Oportunidades: o contador clicado abre a lista daquela etapa (carregada uma vez só).
   const [etapaAberta, setEtapaAberta] = useState<string | null>(null);
   const [ops, setOps] = useState<Oportunidade[] | null>(null);
+  // Perdido do parceiro (só a gestão): modal com o motivo.
+  const [perdendo, setPerdendo] = useState(false);
+  const [motivosPerda, setMotivosPerda] = useState<string[]>([]);
 
   const preencher = (p: Parceiro) => {
     setParceiro(p);
@@ -82,6 +89,7 @@ export default function ParceiroDetalhe() {
       preencher(p);
       setEtapas(e.aquisicao);
       setEtapasOp(e.oportunidades);
+      setMotivosPerda(e.motivos_perda_parceiro ?? []);
       // Hunter não tem equipe; a empresa indicadora recebe 404 em /equipe e /acessos da unidade.
       if (podeLerEquipe && p.kind !== "hunter") setEquipe(await parceriasService.listarEquipe(id));
       if (gestao && p.kind !== "hunter") {
@@ -106,10 +114,18 @@ export default function ParceiroDetalhe() {
     carregar();
   }, [carregar]);
 
+  // Campos que mudaram em relação ao salvo. Desfazer a edição na mão volta a "limpo".
+  const salvo = parceiro ? (formDoParceiro(parceiro) as Record<string, unknown>) : null;
+  const alterados = salvo ? Object.entries(form).filter(([k, v]) => v !== salvo[k]) : [];
+  const sujo = podeEditar && alterados.length > 0;
+  useAvisoAoSair(sujo);
+
   if (!parceiro) return <LoadingSpinner />;
 
+  const ativo = parceiro.stage === "ativo";
   const ativado = parceiro.stage === "ativado";
   const bloqueado = parceiro.stage === "bloqueado";
+  const perdido = parceiro.stage === "perdido";
   const ehHunterCard = parceiro.kind === "hunter";
   // Equipe e Acessos só existem para empresa, vistos pelo dono ou pela gestão.
   const mostraEquipe = podeLerEquipe && !ehHunterCard;
@@ -118,13 +134,10 @@ export default function ParceiroDetalhe() {
 
   const salvar = async () => {
     // Manda só o que mudou: um dado antigo fora da regra (ex.: telefone curto,
-    // de antes da validação) não pode travar o Salvar de outra seção.
-    const salvo = formDoParceiro(parceiro) as Record<string, unknown>;
+    // de antes da validação) não pode travar o Salvar.
     try {
       const dados = Object.fromEntries(
-        Object.entries(form)
-          .filter(([k, v]) => v !== salvo[k])
-          .map(([k, v]) => [k, typeof v === "string" && v.trim() === "" ? null : v])
+        alterados.map(([k, v]) => [k, typeof v === "string" && v.trim() === "" ? null : v])
       ) as ParceiroForm;
       preencher(await parceriasService.atualizarParceiro(id, dados));
       showSuccess("Parceiro salvo.");
@@ -158,6 +171,31 @@ export default function ParceiroDetalhe() {
       showSuccess(bloqueado ? "Parceiro desbloqueado." : "Parceiro bloqueado.");
     } catch (err) {
       showError(mensagemDeErro(err, bloqueado ? "Erro ao desbloquear o parceiro." : "Erro ao bloquear o parceiro."));
+    }
+  };
+
+  const perder = async (motivo: string, detalhe: string) => {
+    try {
+      preencher(await parceriasService.perderParceiro(id, motivo, detalhe));
+      setPerdendo(false);
+      showSuccess("Parceiro marcado como Perdido.");
+    } catch (err) {
+      showError(mensagemDeErro(err, "Erro ao marcar o parceiro como Perdido."));
+    }
+  };
+
+  const reabrir = async () => {
+    const ok = await confirm({
+      title: "Reabrir parceiro",
+      message: "O parceiro volta para a situação em que estava pelo que já aconteceu (Potencial, Convidado, Ativo ou Ativado).",
+      confirmText: "Reabrir",
+    });
+    if (!ok) return;
+    try {
+      preencher(await parceriasService.reabrirParceiro(id));
+      showSuccess("Parceiro reaberto.");
+    } catch (err) {
+      showError(mensagemDeErro(err, "Erro ao reabrir o parceiro."));
     }
   };
 
@@ -246,7 +284,7 @@ export default function ParceiroDetalhe() {
       <div className="flex-shrink-0 border-b border-gray-200 bg-white px-6 py-4 dark:border-slate-700/50 dark:bg-slate-900/50">
         <div className="flex items-center gap-4">
           <button
-            onClick={() => navigate("/parcerias/aquisicao")}
+            onClick={() => podeSair(sujo) && navigate("/parcerias/aquisicao")}
             className="rounded-lg p-2 transition-colors hover:bg-gray-100 dark:hover:bg-slate-800/50"
             title="Voltar para o board"
           >
@@ -254,10 +292,16 @@ export default function ParceiroDetalhe() {
           </button>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-2xl font-bold text-slate-900 dark:text-white">{parceiro.name}</h1>
-            {parceiro.activation_evidence && (
+            {parceiro.activation_evidence && parceiro.activated_at && (
               <p className="text-sm text-emerald-600 dark:text-emerald-400">
-                Critério de ativação: {EVIDENCIA_LABEL[parceiro.activation_evidence]}
-                {parceiro.activated_at && ` em ${new Date(parceiro.activated_at).toLocaleDateString("pt-BR")}`}
+                Ativado em {new Date(parceiro.activated_at).toLocaleDateString("pt-BR")} —{" "}
+                {(EVIDENCIA_LABEL[parceiro.activation_evidence] ?? parceiro.activation_evidence).toLowerCase()}
+              </p>
+            )}
+            {perdido && parceiro.loss_reason && (
+              <p className="text-sm text-red-500 dark:text-red-400">
+                Perdido{parceiro.lost_at && ` em ${new Date(parceiro.lost_at).toLocaleDateString("pt-BR")}`}: {parceiro.loss_reason}
+                {parceiro.loss_detail && ` — ${parceiro.loss_detail}`}
               </p>
             )}
           </div>
@@ -266,12 +310,40 @@ export default function ParceiroDetalhe() {
               <div className="flex items-center gap-2 rounded-lg border border-red-500/50 bg-red-500/20 px-3 py-2 text-sm font-medium text-red-500 dark:text-red-400">
                 <XCircle size={16} /> Parceiro Bloqueado
               </div>
+            ) : perdido ? (
+              <div className="flex items-center gap-2 rounded-lg border border-red-500/50 bg-red-500/20 px-3 py-2 text-sm font-medium text-red-500 dark:text-red-400">
+                <ThumbsDown size={16} /> Parceiro Perdido
+              </div>
             ) : ativado ? (
               <div className="flex items-center gap-2 rounded-lg border border-emerald-500/50 bg-emerald-500/20 px-3 py-2 text-sm font-medium text-emerald-600 dark:text-emerald-400">
                 <CheckCircle2 size={16} /> Parceiro Ativado
               </div>
+            ) : ativo ? (
+              <div
+                className="flex items-center gap-2 rounded-lg border border-blue-500/50 bg-blue-500/20 px-3 py-2 text-sm font-medium text-blue-600 dark:text-blue-400"
+                title="Aceitou os termos. Vira Ativado no primeiro uso do canal (oportunidade validada, proposta ou venda)."
+              >
+                <BadgeCheck size={16} /> Parceiro Ativo
+              </div>
             ) : null}
-            {gestao && (
+            {gestao && perdido && (
+              <button
+                onClick={reabrir}
+                className="flex items-center gap-2 rounded-lg bg-blue-500 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-600"
+              >
+                <RotateCcw size={16} /> Reabrir
+              </button>
+            )}
+            {gestao && !perdido && !bloqueado && (
+              <button
+                onClick={() => setPerdendo(true)}
+                className="flex items-center gap-2 rounded-lg bg-slate-500 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-600"
+                title="A empresa não quis entrar ou desistiu"
+              >
+                <ThumbsDown size={16} /> Perdido
+              </button>
+            )}
+            {gestao && !perdido && (
               <button
                 onClick={alternarBloqueio}
                 className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-white transition-colors ${bloqueado ? "bg-blue-500 hover:bg-blue-600" : "bg-red-500 hover:bg-red-600"}`}
@@ -296,9 +368,12 @@ export default function ParceiroDetalhe() {
           <ExpandableSection title="Programa de Parceiros" icon={<ShieldCheck size={18} />}>
             <div className="space-y-3">
               <FormField label="Tipo"><Input value={ehHunterCard ? "Hunter" : "Empresa"} disabled readOnly /></FormField>
-              <FormField label={parceiro.cpf ? "CPF" : "CNPJ"}>
-                <Input value={parceiro.cpf ? maskCPF(parceiro.cpf) : paraTela("cnpj", parceiro.cnpj)} disabled readOnly />
-              </FormField>
+              {/* O CNPJ fica só em "Dados do parceiro"; aqui só o CPF do hunter pessoa física. */}
+              {parceiro.cpf && (
+                <FormField label="CPF">
+                  <Input value={maskCPF(parceiro.cpf)} disabled readOnly />
+                </FormField>
+              )}
               {veChavePix && (
                 <FormField label="Chave PIX">
                   <Input {...propsDeTexto(form, setForm, "pix_key", !podeEditar || user?.role === "finance")} maxLength={140} placeholder="Não informada" />
@@ -314,7 +389,7 @@ export default function ParceiroDetalhe() {
                     options={[
                       { value: "", label: "Ninguém" },
                       ...hunters
-                        .filter((h) => h.stage !== "bloqueado" || h.id === parceiro.indicated_by_partner_id)
+                        .filter((h) => (h.stage !== "bloqueado" && h.stage !== "perdido") || h.id === parceiro.indicated_by_partner_id)
                         .map((h) => ({ value: String(h.id), label: h.name })),
                     ]}
                     onChange={(v) => setForm({ ...form, indicated_by_partner_id: v ? Number(v) : null })}
@@ -324,7 +399,6 @@ export default function ParceiroDetalhe() {
                 )}
               </FormField>
               )}
-              {podeEditar && (gestao || meuCard) && <Button onClick={salvar} fullWidth>Salvar</Button>}
               <FormField label="Termos aceitos em">
                 <Input
                   value={parceiro.terms_accepted_at ? new Date(parceiro.terms_accepted_at).toLocaleDateString("pt-BR") : "Pendente"}
@@ -346,7 +420,6 @@ export default function ParceiroDetalhe() {
                 </FormField>
               ))}
               <CamposDeListaDoParceiro form={form} setForm={setForm} salvo={parceiro} disabled={!podeEditar} />
-              {podeEditar && <Button onClick={salvar} fullWidth disabled={!form.name?.trim() || temErro(erros)}>Salvar</Button>}
             </div>
           </ExpandableSection>
 
@@ -388,19 +461,46 @@ export default function ParceiroDetalhe() {
                   onChange={(e) => setForm({ ...form, onboarding_date: e.target.value })}
                 />
               </FormField>
-              {gestao && <Button onClick={salvar} fullWidth>Salvar</Button>}
             </div>
           </ExpandableSection>
 
+          {/* Equipe: responsáveis da empresa (os logins do dono, só a gestão vê) e vendedores, numa lista só.
+              O banco continua com as duas listas; só a tela junta. */}
           {mostraEquipe && (
-          <ExpandableSection title="Equipe" icon={<Users size={18} />} badge={equipe.filter((m) => m.is_active).length}>
+          <ExpandableSection
+            title="Equipe"
+            icon={<Users size={18} />}
+            badge={equipe.filter((m) => m.is_active).length + (gestao ? acessos.filter((a) => a.is_active).length : 0)}
+          >
             <div className="space-y-3">
               <div className="space-y-2">
+                {gestao && acessos.map((a) => (
+                  <div key={`a${a.id}`} className={linhaLista}>
+                    <span className="min-w-0">
+                      <span className={a.is_active ? "text-slate-900 dark:text-white" : "text-slate-400 line-through"}>{a.name || a.email}</span>
+                      <Etiqueta tipo="responsavel" />
+                      {a.name && <span className="block truncate text-xs text-slate-500">{a.email}</span>}
+                    </span>
+                    <span className="flex flex-wrap items-center justify-end gap-2">
+                      <StatusDoAcesso status={a.status_acesso} expiraEm={a.convite_expira_em} />
+                      <AcoesDoConvite
+                        url={parceriasService.urlConviteAcesso(id, a.id)}
+                        status={a.status_acesso}
+                        onFeito={async () => setAcessos(await parceriasService.listarAcessos(id))}
+                      />
+                      <button onClick={() => alternarAcesso(a)} className={a.is_active ? acaoVermelha : acaoVerde} title={a.is_active ? "Desativar" : "Reativar"}>
+                        {a.is_active ? <UserX size={14} /> : <UserCheck size={14} />}
+                      </button>
+                    </span>
+                  </div>
+                ))}
                 {equipe.map((m) => (
-                  <div key={m.id}>
+                  <div key={`m${m.id}`}>
                     <div className={linhaLista}>
-                      <span className={m.is_active ? "text-slate-900 dark:text-white" : "text-slate-400 line-through"}>
-                        {m.name} {m.email && <span className="text-xs text-slate-500">· {m.email}</span>}
+                      <span className="min-w-0">
+                        <span className={m.is_active ? "text-slate-900 dark:text-white" : "text-slate-400 line-through"}>{m.name}</span>
+                        <Etiqueta tipo="vendedor" />
+                        {m.email && <span className="block truncate text-xs text-slate-500">{m.email}</span>}
                       </span>
                       <span className="flex flex-wrap items-center justify-end gap-2">
                         {m.user_id && <StatusDoAcesso status={m.status_acesso} expiraEm={m.convite_expira_em} />}
@@ -434,55 +534,60 @@ export default function ParceiroDetalhe() {
                     )}
                   </div>
                 ))}
-                {equipe.length === 0 && <p className="py-2 text-center text-sm text-slate-400">Nenhum vendedor cadastrado</p>}
+                {equipe.length === 0 && (!gestao || acessos.length === 0) && (
+                  <p className="py-2 text-center text-sm text-slate-400">Ninguém na equipe ainda</p>
+                )}
               </div>
               {podeEditar && (
                 <div className="space-y-2 border-t border-gray-200/50 pt-3 dark:border-slate-700/50">
-                  <FormField label="Nome" required>
-                    <Input {...propsDeTexto(novoMembro, setNovoMembro, "name")} />
-                  </FormField>
-                  <FormField label="E-mail" error={errosMembro.email}>
-                    <Input type="email" placeholder="nome@empresa.com.br" {...propsDeTexto(novoMembro, setNovoMembro, "email")} />
-                  </FormField>
-                  <FormField label="Telefone" error={errosMembro.phone}>
-                    <Input placeholder="(00) 00000-0000" {...propsDeTexto(novoMembro, setNovoMembro, "phone")} />
-                  </FormField>
-                  <Button size="sm" fullWidth onClick={adicionarMembro} disabled={!novoMembro.name.trim() || temErro(errosMembro)}>
-                    Adicionar vendedor
-                  </Button>
+                  {/* Só a gestão cria o login do responsável da empresa; o dono adiciona só vendedor. */}
+                  {gestao && (
+                    <FormField label="Adicionar">
+                      <SelectMenu
+                        flutuante
+                        value={novoTipo}
+                        options={[
+                          { value: "vendedor", label: "Vendedor" },
+                          { value: "responsavel", label: "Responsável da empresa (login do dono)" },
+                        ]}
+                        onChange={(v) => setNovoTipo(v as "vendedor" | "responsavel")}
+                      />
+                    </FormField>
+                  )}
+                  {gestao && novoTipo === "responsavel" ? (
+                    <FormularioDeAcesso pedirNomeEmail rotuloBotao="Criar acesso do responsável" onEnviar={criarAcesso} />
+                  ) : (
+                    <>
+                      <FormField label="Nome" required>
+                        <Input {...propsDeTexto(novoMembro, setNovoMembro, "name")} />
+                      </FormField>
+                      <FormField label="E-mail" error={errosMembro.email}>
+                        <Input type="email" placeholder="nome@empresa.com.br" {...propsDeTexto(novoMembro, setNovoMembro, "email")} />
+                      </FormField>
+                      <FormField label="Telefone" error={errosMembro.phone}>
+                        <Input placeholder="(00) 00000-0000" {...propsDeTexto(novoMembro, setNovoMembro, "phone")} />
+                      </FormField>
+                      <Button size="sm" fullWidth onClick={adicionarMembro} disabled={!novoMembro.name.trim() || temErro(errosMembro)}>
+                        Adicionar vendedor
+                      </Button>
+                    </>
+                  )}
                 </div>
               )}
             </div>
           </ExpandableSection>
           )}
 
-          {gestao && mostraEquipe && (
-            <ExpandableSection title="Acessos ao CRM" icon={<KeyRound size={18} />} badge={acessos.filter((a) => a.is_active).length}>
-              <div className="space-y-3">
-                <div className="space-y-2">
-                  {acessos.map((a) => (
-                    <div key={a.id} className={linhaLista}>
-                      <span className={a.is_active ? "text-slate-900 dark:text-white" : "text-slate-400 line-through"}>{a.email}</span>
-                      <span className="flex flex-wrap items-center justify-end gap-2">
-                        <StatusDoAcesso status={a.status_acesso} expiraEm={a.convite_expira_em} />
-                        <AcoesDoConvite
-                          url={parceriasService.urlConviteAcesso(id, a.id)}
-                          status={a.status_acesso}
-                          onFeito={async () => setAcessos(await parceriasService.listarAcessos(id))}
-                        />
-                        <button onClick={() => alternarAcesso(a)} className={a.is_active ? acaoVermelha : acaoVerde} title={a.is_active ? "Desativar" : "Reativar"}>
-                          {a.is_active ? <UserX size={14} /> : <UserCheck size={14} />}
-                        </button>
-                      </span>
-                    </div>
-                  ))}
-                  {acessos.length === 0 && <p className="py-2 text-center text-sm text-slate-400">Nenhum acesso criado</p>}
-                </div>
-                <div className="border-t border-gray-200/50 pt-3 dark:border-slate-700/50">
-                  <FormularioDeAcesso pedirNomeEmail onEnviar={criarAcesso} />
-                </div>
-              </div>
-            </ExpandableSection>
+          {/* Um Salvar só, fixo no pé da coluna: aparece quando há alteração e some ao salvar,
+              descartar ou desfazer na mão. Quem não pode editar nunca vê. */}
+          {sujo && (
+            <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap items-center justify-between gap-2 border-t border-amber-500/40 bg-amber-50 px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] dark:bg-slate-900">
+              <span className="text-sm font-medium text-amber-700 dark:text-amber-400">Alterações não salvas</span>
+              <span className="flex gap-2">
+                <Button size="sm" variant="secondary" onClick={() => setForm(formDoParceiro(parceiro))}>Descartar</Button>
+                <Button size="sm" onClick={salvar} disabled={!form.name?.trim() || temErro(erros)}>Salvar</Button>
+              </span>
+            </div>
           )}
         </div>
 
@@ -531,7 +636,29 @@ export default function ParceiroDetalhe() {
           }])]}
         />
       </div>
+
+      {gestao && (
+        <PerderParceiroModal
+          isOpen={perdendo}
+          motivos={motivosPerda}
+          onClose={() => setPerdendo(false)}
+          onConfirmar={perder}
+        />
+      )}
     </div>
+  );
+}
+
+/** Etiqueta do papel na Equipe: Responsável da empresa (login do dono) ou Vendedor. */
+function Etiqueta({ tipo }: { tipo: "responsavel" | "vendedor" }) {
+  return tipo === "responsavel" ? (
+    <span className="ml-1.5 inline-block rounded-full bg-violet-500/15 px-2 text-[11px] font-medium text-violet-600 dark:text-violet-400">
+      Responsável da empresa
+    </span>
+  ) : (
+    <span className="ml-1.5 inline-block rounded-full bg-blue-500/15 px-2 text-[11px] font-medium text-blue-600 dark:text-blue-400">
+      Vendedor
+    </span>
   );
 }
 
