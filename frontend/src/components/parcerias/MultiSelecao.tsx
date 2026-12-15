@@ -33,22 +33,26 @@ export default function MultiSelecao({ valores, opcoes, onChange, placeholder = 
         type="button"
         disabled={disabled}
         onClick={() => setAberto(!aberto)}
-        className="flex w-full items-center justify-between rounded-lg border border-gray-200 bg-white px-3 py-2 text-left text-sm text-slate-900 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800/50 dark:text-white"
+        className={`flex w-full items-center justify-between gap-3 rounded-lg border border-gray-300 px-4 py-3 text-left text-slate-900 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-600 dark:text-white ${
+          disabled
+            ? "cursor-not-allowed bg-gray-100/50 opacity-60 dark:bg-slate-800/50"
+            : "bg-white hover:bg-gray-50 dark:bg-slate-800 dark:hover:bg-slate-700"
+        }`}
       >
-        <span className={`truncate ${valores.length ? "" : "text-slate-400"}`}>{rotulo}</span>
-        <ChevronDown size={16} className="flex-shrink-0 text-slate-400" />
+        <span className={`truncate ${valores.length ? "" : "text-slate-500 dark:text-slate-400"}`}>{rotulo}</span>
+        <ChevronDown size={16} className={`shrink-0 text-slate-400 transition-transform ${aberto ? "rotate-180" : ""}`} />
       </button>
       {aberto && !disabled && (
-        <div className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
+        <div className="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
           {valores.length > 0 && (
             <button type="button" onClick={() => onChange([])}
-              className="w-full px-3 py-1.5 text-left text-xs text-slate-500 hover:bg-gray-100 dark:hover:bg-slate-700/50">
+              className="w-full px-4 py-1.5 text-left text-xs text-slate-500 hover:bg-gray-100 dark:hover:bg-slate-800">
               Limpar
             </button>
           )}
           {opcoes.map((o) => (
             <button key={o.value} type="button" onClick={() => alternar(o.value)}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-slate-900 hover:bg-gray-100 dark:text-white dark:hover:bg-slate-700/50">
+              className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-slate-900 hover:bg-gray-100 dark:text-white dark:hover:bg-slate-800">
               <span className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded border ${valores.includes(o.value) ? "border-emerald-500 bg-emerald-500 text-white" : "border-gray-300 dark:border-slate-600"}`}>
                 {valores.includes(o.value) && <Check size={12} />}
               </span>
