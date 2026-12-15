@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
-  ArrowLeft, Ban, Building2, CheckCircle2, ClipboardCheck, FileSignature, KeyRound, ShieldCheck, Trello, UserCheck, UserX, Users, XCircle,
+  ArrowLeft, Ban, BadgeCheck, Building2, CheckCircle2, ClipboardCheck, FileSignature, KeyRound, RotateCcw, ShieldCheck, ThumbsDown, Trello, UserCheck, UserX, Users, XCircle,
 } from "lucide-react";
 import { Button, FormField, Input, LoadingSpinner, SelectMenu } from "../../components/common";
 import ExpandableSection from "../../components/cardDetails/ExpandableSection";
 import AbasDoCard from "../../components/parcerias/AbasDoCard";
 import ContratoDoParceiro from "../../components/parcerias/ContratoDoParceiro";
 import EtapasParceria from "../../components/parcerias/EtapasParceria";
+import PerderParceiroModal from "../../components/parcerias/PerderParceiroModal";
 import CamposDeListaDoParceiro from "../../components/parcerias/CamposDeListaDoParceiro";
 import { errosDoForm, paraTela, propsDeTexto } from "../../components/parcerias/campos";
 import FormularioDeAcesso, { type DadosDoAcesso } from "../../components/acessos/FormularioDeAcesso";
@@ -70,6 +71,9 @@ export default function ParceiroDetalhe() {
   // Aba Oportunidades: o contador clicado abre a lista daquela etapa (carregada uma vez só).
   const [etapaAberta, setEtapaAberta] = useState<string | null>(null);
   const [ops, setOps] = useState<Oportunidade[] | null>(null);
+  // Perdido do parceiro (só a gestão): modal com o motivo.
+  const [perdendo, setPerdendo] = useState(false);
+  const [motivosPerda, setMotivosPerda] = useState<string[]>([]);
 
   const preencher = (p: Parceiro) => {
     setParceiro(p);
@@ -82,6 +86,7 @@ export default function ParceiroDetalhe() {
       preencher(p);
       setEtapas(e.aquisicao);
       setEtapasOp(e.oportunidades);
+      setMotivosPerda(e.motivos_perda_parceiro ?? []);
       // Hunter não tem equipe; a empresa indicadora recebe 404 em /equipe e /acessos da unidade.
       if (podeLerEquipe && p.kind !== "hunter") setEquipe(await parceriasService.listarEquipe(id));
       if (gestao && p.kind !== "hunter") {
@@ -108,8 +113,10 @@ export default function ParceiroDetalhe() {
 
   if (!parceiro) return <LoadingSpinner />;
 
+  const ativo = parceiro.stage === "ativo";
   const ativado = parceiro.stage === "ativado";
   const bloqueado = parceiro.stage === "bloqueado";
+  const perdido = parceiro.stage === "perdido";
   const ehHunterCard = parceiro.kind === "hunter";
   // Equipe e Acessos só existem para empresa, vistos pelo dono ou pela gestão.
   const mostraEquipe = podeLerEquipe && !ehHunterCard;
@@ -158,6 +165,31 @@ export default function ParceiroDetalhe() {
       showSuccess(bloqueado ? "Parceiro desbloqueado." : "Parceiro bloqueado.");
     } catch (err) {
       showError(mensagemDeErro(err, bloqueado ? "Erro ao desbloquear o parceiro." : "Erro ao bloquear o parceiro."));
+    }
+  };
+
+  const perder = async (motivo: string, detalhe: string) => {
+    try {
+      preencher(await parceriasService.perderParceiro(id, motivo, detalhe));
+      setPerdendo(false);
+      showSuccess("Parceiro marcado como Perdido.");
+    } catch (err) {
+      showError(mensagemDeErro(err, "Erro ao marcar o parceiro como Perdido."));
+    }
+  };
+
+  const reabrir = async () => {
+    const ok = await confirm({
+      title: "Reabrir parceiro",
+      message: "O parceiro volta para a situação em que estava pelo que já aconteceu (Potencial, Convidado, Ativo ou Ativado).",
+      confirmText: "Reabrir",
+    });
+    if (!ok) return;
+    try {
+      preencher(await parceriasService.reabrirParceiro(id));
+      showSuccess("Parceiro reaberto.");
+    } catch (err) {
+      showError(mensagemDeErro(err, "Erro ao reabrir o parceiro."));
     }
   };
 
@@ -254,10 +286,16 @@ export default function ParceiroDetalhe() {
           </button>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-2xl font-bold text-slate-900 dark:text-white">{parceiro.name}</h1>
-            {parceiro.activation_evidence && (
+            {parceiro.activation_evidence && parceiro.activated_at && (
               <p className="text-sm text-emerald-600 dark:text-emerald-400">
-                Critério de ativação: {EVIDENCIA_LABEL[parceiro.activation_evidence]}
-                {parceiro.activated_at && ` em ${new Date(parceiro.activated_at).toLocaleDateString("pt-BR")}`}
+                Ativado em {new Date(parceiro.activated_at).toLocaleDateString("pt-BR")} —{" "}
+                {(EVIDENCIA_LABEL[parceiro.activation_evidence] ?? parceiro.activation_evidence).toLowerCase()}
+              </p>
+            )}
+            {perdido && parceiro.loss_reason && (
+              <p className="text-sm text-red-500 dark:text-red-400">
+                Perdido{parceiro.lost_at && ` em ${new Date(parceiro.lost_at).toLocaleDateString("pt-BR")}`}: {parceiro.loss_reason}
+                {parceiro.loss_detail && ` — ${parceiro.loss_detail}`}
               </p>
             )}
           </div>
@@ -266,12 +304,40 @@ export default function ParceiroDetalhe() {
               <div className="flex items-center gap-2 rounded-lg border border-red-500/50 bg-red-500/20 px-3 py-2 text-sm font-medium text-red-500 dark:text-red-400">
                 <XCircle size={16} /> Parceiro Bloqueado
               </div>
+            ) : perdido ? (
+              <div className="flex items-center gap-2 rounded-lg border border-red-500/50 bg-red-500/20 px-3 py-2 text-sm font-medium text-red-500 dark:text-red-400">
+                <ThumbsDown size={16} /> Parceiro Perdido
+              </div>
             ) : ativado ? (
               <div className="flex items-center gap-2 rounded-lg border border-emerald-500/50 bg-emerald-500/20 px-3 py-2 text-sm font-medium text-emerald-600 dark:text-emerald-400">
                 <CheckCircle2 size={16} /> Parceiro Ativado
               </div>
+            ) : ativo ? (
+              <div
+                className="flex items-center gap-2 rounded-lg border border-blue-500/50 bg-blue-500/20 px-3 py-2 text-sm font-medium text-blue-600 dark:text-blue-400"
+                title="Aceitou os termos. Vira Ativado no primeiro uso do canal (oportunidade validada, proposta ou venda)."
+              >
+                <BadgeCheck size={16} /> Parceiro Ativo
+              </div>
             ) : null}
-            {gestao && (
+            {gestao && perdido && (
+              <button
+                onClick={reabrir}
+                className="flex items-center gap-2 rounded-lg bg-blue-500 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-600"
+              >
+                <RotateCcw size={16} /> Reabrir
+              </button>
+            )}
+            {gestao && !perdido && !bloqueado && (
+              <button
+                onClick={() => setPerdendo(true)}
+                className="flex items-center gap-2 rounded-lg bg-slate-500 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-600"
+                title="A empresa não quis entrar ou desistiu"
+              >
+                <ThumbsDown size={16} /> Perdido
+              </button>
+            )}
+            {gestao && !perdido && (
               <button
                 onClick={alternarBloqueio}
                 className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-white transition-colors ${bloqueado ? "bg-blue-500 hover:bg-blue-600" : "bg-red-500 hover:bg-red-600"}`}
@@ -314,7 +380,7 @@ export default function ParceiroDetalhe() {
                     options={[
                       { value: "", label: "Ninguém" },
                       ...hunters
-                        .filter((h) => h.stage !== "bloqueado" || h.id === parceiro.indicated_by_partner_id)
+                        .filter((h) => (h.stage !== "bloqueado" && h.stage !== "perdido") || h.id === parceiro.indicated_by_partner_id)
                         .map((h) => ({ value: String(h.id), label: h.name })),
                     ]}
                     onChange={(v) => setForm({ ...form, indicated_by_partner_id: v ? Number(v) : null })}
@@ -531,6 +597,15 @@ export default function ParceiroDetalhe() {
           }])]}
         />
       </div>
+
+      {gestao && (
+        <PerderParceiroModal
+          isOpen={perdendo}
+          motivos={motivosPerda}
+          onClose={() => setPerdendo(false)}
+          onConfirmar={perder}
+        />
+      )}
     </div>
   );
 }

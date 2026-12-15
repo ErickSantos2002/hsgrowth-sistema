@@ -179,13 +179,13 @@ export default function NovoParceiroModal({ isOpen, onClose, onCriado, onHunterC
             </FormField>
             <CamposDeListaDoParceiro form={form} setForm={setForm} />
             <FormField label="Chave PIX"><Input {...campo("pix_key")} maxLength={140} /></FormField>
-            <FormField label="Indicado por" hint="Opcional. Hunters não bloqueados.">
+            <FormField label="Indicado por" hint="Opcional. Hunters não bloqueados nem perdidos.">
               <SelectMenu flutuante
                 value={form.indicated_by_partner_id ? String(form.indicated_by_partner_id) : ""}
                 placeholder="Ninguém"
                 options={[
                   { value: "", label: "Ninguém" },
-                  ...hunters.filter((x) => x.stage !== "bloqueado").map((x) => ({ value: String(x.id), label: x.name })),
+                  ...hunters.filter((x) => x.stage !== "bloqueado" && x.stage !== "perdido").map((x) => ({ value: String(x.id), label: x.name })),
                 ]}
                 onChange={(v) => setForm({ ...form, indicated_by_partner_id: v ? Number(v) : null })}
               />
