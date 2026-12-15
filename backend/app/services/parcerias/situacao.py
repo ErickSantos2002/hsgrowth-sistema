@@ -46,11 +46,12 @@ def marcar_ativo(db: Session, p: Partner, user: Optional[User]) -> None:
 def registrar_uso(db: Session, op: PartnerOpportunity, evidencia: str, user: Optional[User]) -> None:
     """
     Primeiro uso do canal: Ativo → Ativado. Só sobe (nunca desce) e só uma vez.
+    Só conta para quem já aceitou os termos (Potencial/Convidado não guardam evidência).
     Bloqueado/Perdido não mudam de situação, mas a evidência fica guardada para a volta.
     Quem chama faz o commit.
     """
     p = op.partner
-    if p is None or p.activation_evidence:
+    if p is None or p.activation_evidence or not p.terms_accepted_at or p.stage in ("potencial", "convidado"):
         return
     p.activation_evidence = evidencia
     p.activated_at = datetime.utcnow()

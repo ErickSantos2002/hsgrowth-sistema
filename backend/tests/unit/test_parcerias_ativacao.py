@@ -116,3 +116,12 @@ def test_perdido_nao_registra_oportunidade(client, db, admin_headers):
 def test_etapas_trazem_motivos_de_perda(client, admin_headers):
     r = client.get(f"{URL}/etapas", headers=admin_headers).json()
     assert r["motivos_perda_parceiro"] == ["Sem interesse", "Não assinou os termos", "Sem perfil", "Outro"]
+
+
+def test_sem_termos_nao_guarda_evidencia(client, db, admin_headers):
+    p = parceiro(db, stage="convidado", terms_accepted_at=None)
+    op = oportunidade(db, p)
+    client.put(f"{URL}/oportunidades/{op.id}/elegibilidade", json={"status": "validada"}, headers=admin_headers)
+    db.expire_all()
+    p = db.query(Partner).get(p.id)
+    assert (p.stage, p.activation_evidence, p.activated_at) == ("convidado", None, None)
