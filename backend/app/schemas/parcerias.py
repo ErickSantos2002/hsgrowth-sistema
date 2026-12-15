@@ -741,6 +741,19 @@ class ConsultaCnpjResponse(BaseModel):
     registros: List[RegistroSemaforo] = []
 
 
+class DadosCnpjResponse(BaseModel):
+    """Dados públicos do CNPJ para preencher a empresa (não conta no limite de consultas)."""
+    cnpj: str
+    razao_social: Optional[str] = None
+    nome_fantasia: Optional[str] = None
+    cidade: Optional[str] = None
+    uf: Optional[str] = None
+    cnae: Optional[str] = None
+    cnae_descricao: Optional[str] = None
+    setor_sugerido: Optional[str] = None
+    fonte: Optional[str] = None
+
+
 class RegrasCnpjResponse(BaseModel):
     """Regras da Consulta de CNPJ (configuração do admin). 0 dias = regra desligada."""
     protection_days: int
