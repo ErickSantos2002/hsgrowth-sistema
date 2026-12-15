@@ -5,6 +5,33 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.11.46] — 15/12/2026
+
+### Alterado
+- **Reserva de CNPJ (feedback da Klose) — vale para Parcerias e Vendas:** card ou oportunidade **aberto
+  e parado** (sem nada agendado e sem movimento há mais de 10 dias) agora **bloqueia** o CNPJ com o
+  motivo "Parado". Antes ele sumia da consulta e o CNPJ aparecia Livre, abrindo dois registros da mesma
+  empresa. Quem quiser cadastrar pede liberação; o registro antigo não fecha sozinho.
+- **Consulta de CNPJ:** mostra "sem movimentação desde dd/mm/aaaa" no registro parado, e as regras do
+  semáforo explicam o Parado.
+- **Trava de Vendas:** a mensagem mostra o caso mais forte (em negociação antes de parado) e, no parado,
+  desde quando o card está sem movimentação.
+
+### Adicionado
+- **Parceiro pede liberação de CNPJ:** no vermelho, a Nova Oportunidade tem "Pedir liberação à H&S"
+  (motivo + dados da oportunidade); a oportunidade só entra no Pipeline quando admin ou gerente liberam.
+  O parceiro vê os próprios pedidos na aba Liberações (sem ver com quem o CNPJ está); a gestão filtra
+  Vendas e Parceiros.
+
+### Banco de dados
+- Migration aditiva `6e7f8a9b0c1d` (`cnpj_release_requests`: `partner_id`, `opportunity_id`). Pode rodar
+  antes do código.
+
+### Aviso ao time de Vendas
+- Cards abertos e parados de outro vendedor passam a pedir liberação. Medição na produção em
+  15/12/2026: 62 cards parados (61 CNPJs), 58 deles da mesma vendedora; 40 sem movimento há mais de 90
+  dias. Script de conferência: `python scripts/parcerias/medir_cards_parados.py` (só leitura).
+
 ## [1.11.45] — 15/12/2026
 
 ### Alterado

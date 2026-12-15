@@ -25,6 +25,15 @@ interface ChangelogVersion {
  */
 const CHANGELOG: ChangelogVersion[] = [
   {
+    version: "1.11.46",
+    date: "15/12/2026",
+    entries: [
+      { type: "feature", text: "Card ou oportunidade parado agora bloqueia o CNPJ: para cadastrar, peça liberação." },
+      { type: "feature", text: "Parceiro pode pedir liberação de CNPJ pela Nova Oportunidade." },
+      { type: "feature", text: "Aba Liberações com pedidos de Vendas e Parceiros, com filtro." },
+    ],
+  },
+  {
     version: "1.11.45",
     date: "15/12/2026",
     entries: [
