@@ -1,0 +1,62 @@
+import { useEffect, useRef, useState } from "react";
+import { Check, ChevronDown } from "lucide-react";
+
+interface Props {
+  valores: string[];
+  opcoes: { value: string; label: string }[];
+  onChange: (valores: string[]) => void;
+  placeholder?: string;
+  disabled?: boolean;
+}
+
+/** Dropdown com caixinhas: escolhe várias opções (Região, Setores em que atua). */
+export default function MultiSelecao({ valores, opcoes, onChange, placeholder = "Escolha", disabled }: Props) {
+  const [aberto, setAberto] = useState(false);
+  const caixa = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const fora = (e: MouseEvent) => {
+      if (caixa.current && !caixa.current.contains(e.target as Node)) setAberto(false);
+    };
+    document.addEventListener("mousedown", fora);
+    return () => document.removeEventListener("mousedown", fora);
+  }, []);
+
+  const alternar = (v: string) =>
+    onChange(valores.includes(v) ? valores.filter((x) => x !== v) : [...valores, v]);
+  const rotulo = valores.length === 0 ? placeholder
+    : valores.length <= 3 ? valores.join(", ") : `${valores.length} selecionados`;
+
+  return (
+    <div ref={caixa} className="relative">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => setAberto(!aberto)}
+        className="flex w-full items-center justify-between rounded-lg border border-gray-200 bg-white px-3 py-2 text-left text-sm text-slate-900 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800/50 dark:text-white"
+      >
+        <span className={`truncate ${valores.length ? "" : "text-slate-400"}`}>{rotulo}</span>
+        <ChevronDown size={16} className="flex-shrink-0 text-slate-400" />
+      </button>
+      {aberto && !disabled && (
+        <div className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
+          {valores.length > 0 && (
+            <button type="button" onClick={() => onChange([])}
+              className="w-full px-3 py-1.5 text-left text-xs text-slate-500 hover:bg-gray-100 dark:hover:bg-slate-700/50">
+              Limpar
+            </button>
+          )}
+          {opcoes.map((o) => (
+            <button key={o.value} type="button" onClick={() => alternar(o.value)}
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-slate-900 hover:bg-gray-100 dark:text-white dark:hover:bg-slate-700/50">
+              <span className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded border ${valores.includes(o.value) ? "border-emerald-500 bg-emerald-500 text-white" : "border-gray-300 dark:border-slate-600"}`}>
+                {valores.includes(o.value) && <Check size={12} />}
+              </span>
+              {o.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
