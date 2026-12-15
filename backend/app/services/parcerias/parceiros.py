@@ -20,7 +20,7 @@ from app.schemas.parcerias import (
 from app.services import criacao_de_login
 from app.services.parcerias import acesso, atividades, indicacoes, listas
 
-MENSAGEM_SITUACAO_FIXA = "As situações mudam sozinhas (convite e aceite) ou pelo botão Bloquear."
+MENSAGEM_SITUACAO_FIXA = "As situações mudam sozinhas (convite, aceite e uso do canal) ou pelos botões Bloquear e Perdido."
 MENSAGEM_BLOQUEADO = "Desbloqueie o parceiro antes."
 
 

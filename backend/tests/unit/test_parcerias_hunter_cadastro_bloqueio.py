@@ -157,7 +157,7 @@ def test_desbloquear_reativa_so_membros_ativos(client, db, manager_headers):
     db.commit()
     client.post(f"{URL}/parceiros/{p.id}/bloquear", headers=manager_headers)
     r = client.post(f"{URL}/parceiros/{p.id}/desbloquear", headers=manager_headers)
-    assert r.status_code == 200 and r.json()["stage"] == "ativado"
+    assert r.status_code == 200 and r.json()["stage"] == "ativo"
     for u in (dono, ativo, desligado, excluido):
         db.refresh(u)
     assert dono.is_active and ativo.is_active and not desligado.is_active and not excluido.is_active

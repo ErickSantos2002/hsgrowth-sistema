@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.models.partner import Partner, PartnerTeamMember
 from app.models.role import Role
 from app.models.user import User
-from app.services.parcerias import acesso, atividades
+from app.services.parcerias import acesso, atividades, situacao
 
 PAPEIS_DONOS = ("partner", "hunter")
 
@@ -47,18 +47,15 @@ def desbloquear(db: Session, user: User, partner_id: int) -> Partner:
             PartnerTeamMember.partner_id == p.id, PartnerTeamMember.is_active.is_(True),
             PartnerTeamMember.user_id.isnot(None)).all()
     }
-    tem_dono = False
     estavam_ativos = set(p.blocked_login_ids or [])
     for login, papel in _logins(db, p):  # login excluído (soft delete) nunca volta
-        if papel in PAPEIS_DONOS:
-            tem_dono = True
         # Só volta quem estava ativo no bloqueio (desligado antes continua desligado).
         if login.id not in estavam_ativos:
             continue
         if papel in PAPEIS_DONOS or (papel == "partner_member" and login.id in membros_ativos):
             login.is_active = True
     p.blocked_login_ids = None
-    p.stage = "ativado" if p.terms_accepted_at else ("convidado" if tem_dono else "potencial")
+    p.stage = situacao.calculada(db, p)
     p.blocked_at = None
     p.blocked_by_id = None
     atividades.registrar_evento(db, user, "Parceiro desbloqueado", partner_id=p.id)
