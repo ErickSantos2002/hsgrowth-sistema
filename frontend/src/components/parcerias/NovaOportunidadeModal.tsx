@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { BaseModal, Button, FormField, Input, SelectMenu, Textarea } from "../common";
-import { showError } from "../../utils/toast";
+import { showError, showSuccess } from "../../utils/toast";
 import { DEAL_TYPES, RELATIONSHIP_TYPES, SECTORS } from "../../constants/blueprintOptions";
 import parceriasService, {
   ConsultaCnpj, Membro, Oportunidade, OportunidadeForm, Parceiro, mensagemDeErro,
 } from "../../services/parceriasService";
-import { PERFIS_GESTAO } from "../../constants/parcerias";
+import { PERFIS_DO_PARCEIRO, PERFIS_GESTAO } from "../../constants/parcerias";
+import liberacoesCnpjService from "../../services/liberacoesCnpjService";
 import { SEGMENTOS_POR_SETOR, opcoesComAntigo, opcoesDeUf } from "../../constants/listasParcerias";
 import { useAuth } from "../../hooks/useAuth";
 import { OBRIGATORIOS_EMPRESA_CONTATO, cnpjValido, errosDoForm, faltando, limparCnpj, propsDeTexto } from "./campos";
@@ -40,7 +41,10 @@ export default function NovaOportunidadeModal({ isOpen, parceiros, escolheParcei
   const gestao = PERFIS_GESTAO.includes(user?.role ?? "");
   const [consulta, setConsulta] = useState<ConsultaCnpj | null>(null);
   const [consultando, setConsultando] = useState(false);
-
+  // CNPJ em vermelho para o parceiro: em vez de cadastrar, pede liberação à H&S (Klose, Entrega C).
+  const ladoDoParceiro = PERFIS_DO_PARCEIRO.includes(user?.role ?? "");
+  const [pedindo, setPedindo] = useState(false);
+  const [motivoPedido, setMotivoPedido] = useState("");
 
   useEffect(() => {
     if (isOpen) {
@@ -48,6 +52,12 @@ export default function NovaOportunidadeModal({ isOpen, parceiros, escolheParcei
       setConsulta(null);
     }
   }, [isOpen]);
+
+  // Abrir de novo ou trocar o CNPJ desfaz o pedido em andamento.
+  useEffect(() => {
+    setPedindo(false);
+    setMotivoPedido("");
+  }, [isOpen, form.cnpj]);
 
   useEffect(() => {
     // O vendedor do parceiro não lê a equipe (404): o backend o define como responsável.
@@ -61,21 +71,23 @@ export default function NovaOportunidadeModal({ isOpen, parceiros, escolheParcei
   const texto = (nome: keyof OportunidadeForm & string) => propsDeTexto(form, setForm, nome);
   const erros = errosDoForm(form);
 
+  /** Completa a empresa pela Receita, só nos campos vazios. Se a Receita falhar, segue à mão. */
+  const completarPelaReceita = () => {
+    parceriasService.dadosDoCnpj(form.cnpj ?? "").then((d) => setForm((f) => ({
+      ...f,
+      company_name: f.company_name || d.razao_social || "",
+      company_city: f.company_city || d.cidade || "",
+      company_state: f.company_state || d.uf || "",
+      sector: f.sector || d.setor_sugerido || "",
+    }))).catch(() => undefined);
+  };
+
   const consultar = async () => {
     setConsultando(true);
     try {
       const c = await parceriasService.consultarCnpj(form.cnpj ?? "");
       setConsulta(c);
-      // Liberado: completa a empresa pela Receita, só nos campos vazios. Se a Receita falhar, segue à mão.
-      if (c.resultado !== "vermelho" || gestao) {
-        parceriasService.dadosDoCnpj(form.cnpj ?? "").then((d) => setForm((f) => ({
-          ...f,
-          company_name: f.company_name || d.razao_social || "",
-          company_city: f.company_city || d.cidade || "",
-          company_state: f.company_state || d.uf || "",
-          sector: f.sector || d.setor_sugerido || "",
-        }))).catch(() => undefined);
-      }
+      if (c.resultado !== "vermelho" || gestao) completarPelaReceita();
     } catch (e) {
       setConsulta(null);
       showError(mensagemDeErro(e, "Erro ao consultar o CNPJ."));
@@ -83,15 +95,18 @@ export default function NovaOportunidadeModal({ isOpen, parceiros, escolheParcei
       setConsultando(false);
     }
   };
-  // Passo 2 só com a consulta do CNPJ atual: verde/amarelo, ou vermelho para a gestão (com justificativa).
+  // Passo 2 só com a consulta do CNPJ atual: verde/amarelo, vermelho para a gestão (com justificativa)
+  // ou vermelho para o parceiro que decidiu pedir liberação.
   const consultaValida = !!consulta && consulta.cnpj === limparCnpj(form.cnpj ?? "");
-  const liberado = consultaValida && (consulta.resultado !== "vermelho" || gestao);
+  const vermelhoParaParceiro = consultaValida && consulta.resultado === "vermelho" && ladoDoParceiro;
+  const liberado = consultaValida && (consulta.resultado !== "vermelho" || gestao || pedindo);
   const precisaJustificar = consultaValida && consulta.resultado === "vermelho" && gestao;
 
   const obrigatorios = ["title", "deal_type", "sector", "relationship_type", "context", "cnpj", ...OBRIGATORIOS_EMPRESA_CONTATO];
   const pronto = faltando(form, obrigatorios).length === 0 && (!escolheParceiro || !!form.partner_id)
     && Object.keys(erros).length === 0
-    && liberado && (!precisaJustificar || !!form.cnpj_justificativa?.trim());
+    && liberado && (!precisaJustificar || !!form.cnpj_justificativa?.trim())
+    && (!pedindo || !!motivoPedido.trim());
 
   const salvar = async () => {
     setSalvando(true);
@@ -99,6 +114,12 @@ export default function NovaOportunidadeModal({ isOpen, parceiros, escolheParcei
       const dados = Object.fromEntries(
         Object.entries(form).map(([k, v]) => [k, typeof v === "string" && v.trim() === "" ? null : v])
       ) as OportunidadeForm;
+      if (pedindo) {
+        await liberacoesCnpjService.pedir({ kind: "criar_oportunidade", reason: motivoPedido.trim(), payload: { ...dados } });
+        showSuccess("Pedido enviado. Você será avisado quando a H&S decidir.");
+        onClose();
+        return;
+      }
       onCriada(await parceriasService.criarOportunidade(dados));
     } catch (e) {
       showError(mensagemDeErro(e, "Erro ao cadastrar a oportunidade."));
@@ -117,7 +138,9 @@ export default function NovaOportunidadeModal({ isOpen, parceiros, escolheParcei
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button onClick={salvar} loading={salvando} disabled={!pronto}>Cadastrar</Button>
+          <Button onClick={salvar} loading={salvando} disabled={!pronto}>
+            {pedindo ? "Enviar pedido de liberação" : "Cadastrar"}
+          </Button>
         </div>
       }
     >
@@ -129,6 +152,27 @@ export default function NovaOportunidadeModal({ isOpen, parceiros, escolheParcei
           <Button onClick={consultar} loading={consultando} disabled={!cnpjValido(form.cnpj ?? "")}>Consultar</Button>
         </div>
         {consultaValida && consulta && <ResultadoSemaforo consulta={consulta} />}
+        {vermelhoParaParceiro && !pedindo && (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 px-4 py-3 dark:border-slate-700/50">
+            <p className="flex-1 text-sm text-slate-600 dark:text-slate-300">
+              Preencha a oportunidade e explique o motivo. Ela só entra no Pipeline se a H&amp;S liberar.
+            </p>
+            <Button variant="secondary" onClick={() => { setPedindo(true); completarPelaReceita(); }}>
+              Pedir liberação à H&amp;S
+            </Button>
+          </div>
+        )}
+        {pedindo && (
+          <FormField label="Motivo do pedido" required hint={`${motivoPedido.length}/500`}>
+            <Textarea
+              value={motivoPedido}
+              maxLength={500}
+              rows={2}
+              placeholder="Por que você deve ficar com esta empresa? Ex.: o cliente me procurou."
+              onChange={(e) => setMotivoPedido(e.target.value)}
+            />
+          </FormField>
+        )}
         {precisaJustificar && (
           <FormField label="Justificativa para cadastrar mesmo assim" required hint={`${(form.cnpj_justificativa ?? "").length}/500`}>
             <Textarea

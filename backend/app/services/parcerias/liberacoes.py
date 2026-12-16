@@ -15,6 +15,9 @@ Tipos:
 - `clonar_card` (1.11.35): `card_id` é o card de origem; ao liberar, clona.
 Nos dois, ao liberar `card_id` passa a ser o card novo e `payload.original_card_id`
 guarda o de origem.
+- `criar_oportunidade` (Entrega C, Klose): o parceiro barrado no Pipeline pede; `payload`
+  guarda o OportunidadeCreate e `partner_id` o parceiro; ao liberar, cria a oportunidade
+  e `opportunity_id` aponta para ela. O registro antigo NÃO fecha sozinho.
 """
 from datetime import datetime
 from typing import List, Optional, Tuple
@@ -39,9 +42,12 @@ ACOES = {
     "vincular_empresa": "vincular ao card dele",
     "reabrir_card": "resgatar um card perdido",
     "clonar_card": "clonar um card",
+    "criar_oportunidade": "cadastrar uma oportunidade de parceiro",
 }
 SITUACOES = ("pendente", "liberado", "recusado", "cancelado")
 QUEM_PEDE = ("salesperson", "sdr")
+# O parceiro não vê com quem o CNPJ está (outro parceiro ou vendedor da H&S).
+TEXTO_PARA_O_PARCEIRO = "CNPJ bloqueado no Programa de Parceiros"
 LINK_DA_LISTA = "/parcerias/consulta-cnpj?aba=liberacoes"
 LIMITE_TEXTO = 500
 
@@ -85,17 +91,74 @@ def _gestores(db: Session) -> List[User]:
 
 
 def nome_da_empresa(p: CnpjReleaseRequest) -> str:
-    return p.client.name if p.client else f"CNPJ {p.cnpj}"
+    if p.client:
+        return p.client.name
+    return (p.payload or {}).get("company_name") or f"CNPJ {p.cnpj}"
 
 
 def titulo_do_card(p: CnpjReleaseRequest) -> Optional[str]:
-    """Título do card: o criado/alvo, ou o que o vendedor preencheu no pedido."""
+    """Título do card/oportunidade: o criado/alvo, ou o que foi preenchido no pedido."""
     if p.card:
         return p.card.title
+    if p.opportunity:
+        return p.opportunity.title
     return (p.payload or {}).get("title")
 
 
 # ─── Pedir ───────────────────────────────────────────────────────────────────
+
+def pedir_oportunidade(db: Session, user: User, reason: Optional[str], payload: Optional[dict]) -> CnpjReleaseRequest:
+    """Parceiro barrado no Pipeline: guarda a oportunidade; ela só nasce quando a gestão libera."""
+    from app.models.partner import Partner
+    from app.schemas.parcerias import OportunidadeCreate
+    from app.services.parcerias import semaforo
+
+    if not acesso.eh_parceiro(user):
+        raise _erro(status.HTTP_403_FORBIDDEN,
+                    "Só o parceiro pede liberação de oportunidade. A gestão cadastra direto, com justificativa.")
+    acesso.exigir_escrita(user)
+    motivo = _texto(reason, "o motivo do pedido", obrigatorio=True)
+    try:
+        dados = OportunidadeCreate(**(payload or {}))
+    except ValidationError as e:
+        raise _erro(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Dados da oportunidade inválidos: {e.errors()[0].get('msg')}")
+    partner_id = acesso.parceiro_do_login(user)
+    dono = db.query(Partner).filter(Partner.id == partner_id).first()
+    if not dono or dono.is_deleted or dono.stage in ("bloqueado", "perdido"):
+        raise _erro(status.HTTP_422_UNPROCESSABLE_ENTITY, "Parceiro bloqueado ou perdido não registra oportunidade.")
+    s = semaforo.situacao(db, dados.cnpj)
+    if s.resultado != "vermelho":
+        raise _erro(status.HTTP_422_UNPROCESSABLE_ENTITY, "Este CNPJ está livre. Cadastre a oportunidade normalmente.")
+
+    repetido = db.query(CnpjReleaseRequest).filter(
+        CnpjReleaseRequest.requested_by_id == user.id, CnpjReleaseRequest.status == "pendente",
+        CnpjReleaseRequest.kind == "criar_oportunidade", CnpjReleaseRequest.cnpj == dados.cnpj,
+    ).first()
+    if repetido:
+        return repetido
+
+    def _linha(r) -> str:
+        desde = (f", sem movimentação desde {r.ultimo_movimento:%d/%m/%Y}"
+                 if r.motivo == "parado" and r.ultimo_movimento else "")
+        return f'"{r.titulo}" ({r.onde}): {semaforo.MOTIVOS[r.motivo].lower()}{desde}'
+
+    com_quem = "; ".join(_linha(r) for r in s.registros if r.cnpj == dados.cnpj) or s.frase
+    p = CnpjReleaseRequest(
+        kind="criar_oportunidade", status="pendente", client_id=None, cnpj=dados.cnpj, card_id=None,
+        partner_id=partner_id,
+        # Só os campos que o parceiro mandou: na liberação, a oportunidade nasce igual à que ele tentou criar.
+        payload=dados.model_dump(mode="json", exclude_unset=True, exclude={"cnpj_justificativa"}),
+        reason=motivo, blocked_with=com_quem[:LIMITE_TEXTO], requested_by_id=user.id,
+    )
+    db.add(p)
+    db.commit()
+    db.refresh(p)
+    for gestor in _gestores(db):
+        notificar(db, gestor.id, "cnpj_liberacao_pedido", f"{user.name} pediu liberação de CNPJ",
+                  f"{nome_da_empresa(p)} — para {ACOES['criar_oportunidade']} ({dono.name}). Motivo: {motivo}",
+                  link=LINK_DA_LISTA, autor_id=user.id, referencia=f"liberacao:{p.id}")
+    return p
+
 
 def pedir(db: Session, user: User, kind: str, client_id: int, reason: Optional[str],
           payload: Optional[dict] = None, card_id: Optional[int] = None) -> CnpjReleaseRequest:
@@ -185,14 +248,19 @@ POR_PAGINA = 10
 
 
 def listar(db: Session, user: User, situacao: Optional[str] = None, pagina: int = 1,
-           por_pagina: int = POR_PAGINA) -> Tuple[int, List[CnpjReleaseRequest]]:
-    """Gestão vê todos; vendedor e SDR veem só os próprios. Mais novos primeiro.
+           por_pagina: int = POR_PAGINA, origem: Optional[str] = None) -> Tuple[int, List[CnpjReleaseRequest]]:
+    """Gestão vê todos; vendedor, SDR e parceiro veem só os próprios. Mais novos primeiro.
+    `origem`: "vendas" ou "parceiros" (pedidos de oportunidade de parceiro).
 
     Devolve (total, itens da página).
     """
     q = db.query(CnpjReleaseRequest)
     if not acesso.eh_gestao(user):
         q = q.filter(CnpjReleaseRequest.requested_by_id == user.id)
+    if origem == "parceiros":
+        q = q.filter(CnpjReleaseRequest.kind == "criar_oportunidade")
+    elif origem == "vendas":
+        q = q.filter(CnpjReleaseRequest.kind != "criar_oportunidade")
     if situacao:
         if situacao not in SITUACOES:
             raise _erro(status.HTTP_422_UNPROCESSABLE_ENTITY, "Situação inválida.")
@@ -236,6 +304,9 @@ def liberar(db: Session, gestor: User, pedido_id: int, nota: Optional[str] = Non
         texto += f" Observação: {observacao}."
     texto += f" (estava {p.blocked_with})"
 
+    if p.kind == "criar_oportunidade":
+        return _liberar_oportunidade(db, gestor, p, vendedor, texto, observacao)
+
     from app.services.card_service import CardService
     servico = CardService(db)
     try:
@@ -273,6 +344,33 @@ def liberar(db: Session, gestor: User, pedido_id: int, nota: Optional[str] = Non
     _avisar_decisao(db, p, gestor, "Seu pedido de CNPJ foi liberado",
                     f"{nome_da_empresa(p)}: {gestor.name} liberou. O card \"{card.title}\" {final}",
                     f"/cards/{card.id}")
+    return p
+
+
+def _liberar_oportunidade(db: Session, gestor: User, p: CnpjReleaseRequest, quem_pediu: User,
+                          texto: str, observacao: Optional[str]) -> CnpjReleaseRequest:
+    """Cria a oportunidade em nome do parceiro, com a trava dispensada só para este pedido."""
+    from app.schemas.parcerias import OportunidadeCreate
+    from app.services.parcerias import oportunidades
+
+    pedido_id = p.id
+    try:
+        op = oportunidades.criar(db, quem_pediu, OportunidadeCreate(**(p.payload or {})),
+                                 liberacao_cnpj=texto, liberado_por_id=gestor.id)
+    except HTTPException:
+        db.rollback()
+        raise
+    p = _do_pedido(db, pedido_id)  # o commit da oportunidade pode ter expirado o objeto
+    p.status = "liberado"
+    p.opportunity_id = op.id
+    p.decided_by_id = gestor.id
+    p.decided_at = datetime.utcnow()
+    p.decision_note = observacao
+    db.commit()
+    db.refresh(p)
+    _avisar_decisao(db, p, gestor, "Seu pedido de CNPJ foi liberado",
+                    f"{nome_da_empresa(p)}: {gestor.name} liberou. A oportunidade \"{op.title}\" já está no seu Pipeline.",
+                    f"/parcerias/oportunidades/{op.id}")
     return p
 
 

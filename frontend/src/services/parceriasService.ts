@@ -223,6 +223,8 @@ export interface RegistroSemaforo {
   libera_em?: string | null;
   parceiro?: string | null;
   desde: string;
+  /** Registro parado: data do último movimento ("sem movimentação desde"). */
+  ultimo_movimento?: string | null;
 }
 
 /** Dados públicos do CNPJ (Receita) para preencher a empresa. */

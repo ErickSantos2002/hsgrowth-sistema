@@ -35,20 +35,32 @@ def avisos(db: Session, client_id: Optional[int]) -> List[AvisoParceriasItem]:
             for r in sorted(semaforo.protecao_de_parceiro(db, cnpj), key=lambda r: r.desde)]
 
 
+def _desde(r) -> str:
+    """Registro parado: ", sem movimentação desde dd/mm/aaaa"."""
+    return f", sem movimentação desde {r.ultimo_movimento:%d/%m/%Y}" if r.motivo == "parado" and r.ultimo_movimento else ""
+
+
 def _com_quem(db: Session, user: User, cnpj: str, ignorar_card_id: Optional[int]) -> Optional[str]:
-    """Com quem o CNPJ está (texto), ou None se está livre para este usuário. Parceiro primeiro."""
+    """
+    Com quem o CNPJ está (texto), ou None se está livre para este usuário. Parceiro primeiro.
+    Desde a Entrega C (Klose), o registro parado também bloqueia; entre vários, a mensagem
+    mostra o caso mais forte (em negociação antes de parado).
+    """
     regras = regras_cnpj.regras(db)
-    parceiros = sorted(semaforo.protecao_de_parceiro(db, cnpj, regras=regras), key=lambda r: r.desde)
+    parceiros = sorted(semaforo.protecao_de_parceiro(db, cnpj, regras=regras, motivos=("em_negociacao", "parado")),
+                       key=lambda r: (r.motivo != "em_negociacao", r.desde))
     if parceiros:
         p = parceiros[0]
-        return f"com o parceiro {p.parceiro} (Programa de Parceiros) desde {p.desde:%d/%m/%Y}"
+        texto = f"com o parceiro {p.parceiro} (Programa de Parceiros) desde {p.desde:%d/%m/%Y}"
+        return texto + (f" (parado{_desde(p)})" if p.motivo == "parado" else "")
     if not regras.travar_vendedores:
         return None
     cards = semaforo.protecao_de_vendas(db, cnpj, user.id, ignorar_card_id, regras=regras)
     if not cards:
         return None
-    c = cards[0]
-    texto = f'com {c.responsavel or "outro vendedor"} no card "{c.titulo}" ({c.onde}): {semaforo.MOTIVOS[c.motivo].lower()}'
+    c = sorted(cards, key=lambda r: (semaforo.ORDEM_VERMELHOS.index(r.motivo), r.desde))[0]
+    texto = (f'com {c.responsavel or "outro vendedor"} no card "{c.titulo}" ({c.onde}): '
+             f'{semaforo.MOTIVOS[c.motivo].lower()}{_desde(c)}')
     if c.libera_em:
         texto += f", libera em {c.libera_em:%d/%m/%Y}"
     return texto

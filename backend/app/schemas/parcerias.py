@@ -736,6 +736,8 @@ class RegistroSemaforo(BaseModel):
     libera_em: Optional[date] = None
     parceiro: Optional[str] = None
     desde: datetime
+    # Registro parado: "sem movimentação desde".
+    ultimo_movimento: Optional[datetime] = None
 
 
 class ConsultaCnpjResponse(BaseModel):

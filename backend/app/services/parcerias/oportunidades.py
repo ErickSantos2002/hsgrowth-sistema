@@ -123,7 +123,12 @@ def listar(db: Session, user: User, partner_id: Optional[int] = None) -> List[Pa
     return q.order_by(PartnerOpportunity.position, PartnerOpportunity.id.desc()).all()
 
 
-def criar(db: Session, user: User, dados: OportunidadeCreate) -> PartnerOpportunity:
+def criar(db: Session, user: User, dados: OportunidadeCreate,
+          liberacao_cnpj: Optional[str] = None, liberado_por_id: Optional[int] = None) -> PartnerOpportunity:
+    """
+    `liberacao_cnpj`/`liberado_por_id`: pedido de liberação do parceiro aprovado pela gestão
+    (liberacoes.liberar). A trava fica dispensada só para ele e o histórico registra quem liberou.
+    """
     acesso.exigir_escrita(user)
     _so_venda(user, dados.modality)
     if acesso.eh_externo(user) and not dados.modality:
@@ -145,7 +150,8 @@ def criar(db: Session, user: User, dados: OportunidadeCreate) -> PartnerOpportun
     _conferir_vendedor(db, partner_id, dados.seller_member_id)
     # Semáforo de novo no servidor (não conta no limite nem entra no histórico).
     s = semaforo.situacao(db, dados.cnpj)
-    liberacao = _liberacao(user, s, dados.cnpj_justificativa)
+    # Pedido liberado pela gestão (liberacoes.liberar): a trava fica dispensada só para ele.
+    liberacao = liberacao_cnpj or _liberacao(user, s, dados.cnpj_justificativa)
 
     agora = datetime.utcnow()
     op = PartnerOpportunity(
@@ -161,6 +167,8 @@ def criar(db: Session, user: User, dados: OportunidadeCreate) -> PartnerOpportun
     db.flush()
     atividades.registrar_evento(db, user, "Oportunidade cadastrada", opportunity_id=op.id, tipo="card_created")
     _gravar_semaforo(db, user, op, s, liberacao)
+    if liberado_por_id:
+        op.cnpj_liberado_por_id = liberado_por_id
     clientes.vincular(db, user, op)
     db.commit()
     db.refresh(op)

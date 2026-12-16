@@ -73,11 +73,16 @@ export function RegrasSemaforo({ regras }: { regras: RegrasCnpj }) {
         {p > 0 ? (
           <p>
             <strong>Em negociação:</strong> existe um card ou oportunidade aberto com atividade agendada (futura ou vencida há até {dias(p)}), ou com algum
-            movimento (card criado, atividade, nota ou mudança de etapa) nos <strong>últimos {dias(p)}</strong>. Card aberto e parado há
-            mais de {dias(p)}, sem nada agendado, <strong>não bloqueia</strong>.
+            movimento (card criado, atividade, nota ou mudança de etapa) nos <strong>últimos {dias(p)}</strong>.
           </p>
         ) : (
           <p><strong>Em negociação:</strong> regra desligada; card ou oportunidade aberto não bloqueia.</p>
+        )}
+        {p > 0 && (
+          <p>
+            <strong>Parado:</strong> card ou oportunidade aberto, sem nada agendado e sem movimento há mais de {dias(p)},{" "}
+            <strong>também bloqueia</strong>. Quem quiser cadastrar pede liberação à H&amp;S; o registro antigo não fecha sozinho.
+          </p>
         )}
         {c > 0 ? (
           <p><strong>Compra recente:</strong> a empresa comprou há menos de <strong>{dias(c)}</strong>. Libera na data indicada.</p>
@@ -89,7 +94,7 @@ export function RegrasSemaforo({ regras }: { regras: RegrasCnpj }) {
         ) : (
           <p><strong>Perdida há pouco:</strong> regra desligada.</p>
         )}
-        <p>Só admin e gerente cadastram com o CNPJ em vermelho, e precisam escrever a justificativa.</p>
+        <p>No vermelho, admin e gerente cadastram com justificativa; vendedor, SDR e parceiro pedem liberação.</p>
       </Regra>
 
       <Regra cor="bg-amber-500" titulo="Para análise (outra unidade)">
@@ -103,8 +108,8 @@ export function RegrasSemaforo({ regras }: { regras: RegrasCnpj }) {
         <Regra cor="bg-blue-500" titulo="Em Vendas, entre vendedores">
           <p>
             O vendedor também não cria card de Vendas com um CNPJ que <strong>outro vendedor</strong> está trabalhando
-            (as mesmas regras do vermelho). O card do próprio vendedor e os leads automáticos não contam. Admin e
-            gerente liberam com justificativa, que fica no histórico do card.
+            (as mesmas regras do vermelho, inclusive o card parado). O card do próprio vendedor e os leads automáticos
+            não contam. O vendedor pede liberação; admin e gerente liberam com justificativa, que fica no histórico do card.
           </p>
         </Regra>
       )}

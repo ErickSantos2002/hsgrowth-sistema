@@ -24,6 +24,8 @@ function porque(c: ConsultaCnpj, regras: RegrasCnpj): string {
       return `A empresa comprou há menos de ${regras.recent_purchase_days} dias.`;
     case "perdida_recente":
       return `A negociação com a empresa foi perdida há menos de ${regras.recent_loss_days} dias.`;
+    case "parado":
+      return `Há um card ou oportunidade aberto, mas sem movimentação há mais de ${regras.protection_days} dias. Para cadastrar, peça liberação à H&S.`;
     default:
       return "";
   }
@@ -55,6 +57,9 @@ export default function ResultadoSemaforo({ consulta }: { consulta: ConsultaCnpj
               <span>· {r.onde}</span>
               {r.responsavel && <span>· {r.responsavel}</span>}
               <span>· {MOTIVO_SEMAFORO[r.motivo]}{r.cnpj !== consulta.cnpj && " (outra unidade)"}</span>
+              {r.motivo === "parado" && r.ultimo_movimento && (
+                <span>· sem movimentação desde {new Date(r.ultimo_movimento).toLocaleDateString("pt-BR")}</span>
+              )}
               <Link
                 to={r.tipo === "card" ? `/cards/${r.id}` : `/parcerias/oportunidades/${r.id}`}
                 className="inline-flex items-center gap-0.5 text-blue-500 hover:underline"

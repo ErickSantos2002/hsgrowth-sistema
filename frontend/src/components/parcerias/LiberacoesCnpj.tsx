@@ -8,6 +8,7 @@ import { useConfirm } from "../../contexts/ConfirmContext";
 import liberacoesCnpjService, {
   LIBERACOES_POR_PAGINA,
   Liberacao,
+  OrigemDaLiberacao,
   SituacaoDaLiberacao,
   TIPOS_DE_LIBERACAO,
 } from "../../services/liberacoesCnpjService";
@@ -16,7 +17,8 @@ import { showError, showSuccess } from "../../utils/toast";
 
 /**
  * Aba Liberações da Consulta de CNPJ (1.11.32).
- * Gestão: todos os pedidos, com Liberar e Recusar. Vendedor/SDR: os próprios, com Cancelar.
+ * Gestão: todos os pedidos, com Liberar e Recusar. Vendedor/SDR/parceiro: os próprios, com Cancelar.
+ * Desde a Entrega C (Klose), o parceiro pede para cadastrar uma oportunidade (criar_oportunidade).
  */
 
 const SITUACAO: Record<SituacaoDaLiberacao, { rotulo: string; cor: string }> = {
@@ -34,6 +36,15 @@ const FILTROS = [
   { value: "", label: "Todos" },
 ];
 
+/** Só a gestão: pedidos de Vendas (cards) ou de Parceiros (oportunidades). */
+const ORIGENS = [
+  { value: "", label: "Vendas e Parceiros" },
+  { value: "vendas", label: "Vendas" },
+  { value: "parceiros", label: "Parceiros" },
+];
+
+const ehOportunidade = (p: Liberacao) => p.kind === "criar_oportunidade";
+
 const quando = (iso: string | null) => (iso ? new Date(`${iso}Z`).toLocaleString("pt-BR") : "—");
 
 type Decisao = { pedido: Liberacao; acao: "liberar" | "recusar" };
@@ -49,6 +60,7 @@ export default function LiberacoesCnpj({ onMudou }: Props) {
   const { confirm } = useConfirm();
 
   const [situacao, setSituacao] = useState<string>("pendente");
+  const [origem, setOrigem] = useState<string>("");
   const [pagina, setPagina] = useState(1);
   const [pedidos, setPedidos] = useState<Liberacao[]>([]);
   const [total, setTotal] = useState(0);
@@ -63,6 +75,7 @@ export default function LiberacoesCnpj({ onMudou }: Props) {
       const resposta = await liberacoesCnpjService.listar(
         (situacao || undefined) as SituacaoDaLiberacao | undefined,
         pagina,
+        (origem || undefined) as OrigemDaLiberacao | undefined,
       );
       // Decidir o último pedido da última página deixa a página vazia: volta uma.
       if (resposta.itens.length === 0 && pagina > 1) {
@@ -76,7 +89,7 @@ export default function LiberacoesCnpj({ onMudou }: Props) {
     } finally {
       setCarregando(false);
     }
-  }, [situacao, pagina]);
+  }, [situacao, pagina, origem]);
 
   useEffect(() => {
     carregar();
@@ -87,6 +100,10 @@ export default function LiberacoesCnpj({ onMudou }: Props) {
   // Trocar o filtro sempre volta para a página 1.
   const mudarSituacao = (valor: string) => {
     setSituacao(valor);
+    setPagina(1);
+  };
+  const mudarOrigem = (valor: string) => {
+    setOrigem(valor);
     setPagina(1);
   };
 
@@ -101,7 +118,9 @@ export default function LiberacoesCnpj({ onMudou }: Props) {
     try {
       if (decisao.acao === "liberar") {
         await liberacoesCnpjService.liberar(decisao.pedido.id, nota.trim());
-        showSuccess("Liberado. O card já está com quem pediu.");
+        showSuccess(ehOportunidade(decisao.pedido)
+          ? "Liberado. A oportunidade já está no Pipeline do parceiro."
+          : "Liberado. O card já está com quem pediu.");
       } else {
         await liberacoesCnpjService.recusar(decisao.pedido.id, nota.trim());
         showSuccess("Pedido recusado. Quem pediu recebe o motivo no sino.");
@@ -143,12 +162,19 @@ export default function LiberacoesCnpj({ onMudou }: Props) {
           <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Pedidos de liberação</h2>
           <p className="text-sm text-slate-500 dark:text-slate-400">
             {gestao
-              ? "Vendedores e SDRs barrados pela trava pedem aqui. Ao liberar, o card é criado (ou a empresa vinculada) em nome de quem pediu."
-              : "Seus pedidos. O card só é criado quando o gerente liberar."}
+              ? "Vendedores, SDRs e parceiros barrados pela trava pedem aqui. Ao liberar, o card (ou a oportunidade do parceiro) é criado em nome de quem pediu."
+              : "Seus pedidos. O cadastro só é feito quando a H&S liberar."}
           </p>
         </div>
-        <div className="w-full sm:w-48">
-          <SelectMenu value={situacao} options={FILTROS} onChange={mudarSituacao} />
+        <div className="flex w-full gap-2 sm:w-auto">
+          {gestao && (
+            <div className="w-full sm:w-48">
+              <SelectMenu value={origem} options={ORIGENS} onChange={mudarOrigem} />
+            </div>
+          )}
+          <div className="w-full sm:w-48">
+            <SelectMenu value={situacao} options={FILTROS} onChange={mudarSituacao} />
+          </div>
         </div>
       </div>
 
@@ -177,7 +203,14 @@ export default function LiberacoesCnpj({ onMudou }: Props) {
                 </td>
                 <td className="py-2 pr-3">
                   <div>{TIPOS_DE_LIBERACAO[p.kind]?.nome ?? p.kind}</div>
-                  {p.card_id ? (
+                  {ehOportunidade(p) && gestao && p.parceiro && (
+                    <div className="text-xs text-slate-500 dark:text-slate-400">Parceiro {p.parceiro}</div>
+                  )}
+                  {p.opportunity_id ? (
+                    <Link to={`/parcerias/oportunidades/${p.opportunity_id}`} className="text-xs text-blue-600 hover:underline dark:text-blue-400">
+                      {p.titulo_do_card ?? `Oportunidade #${p.opportunity_id}`}
+                    </Link>
+                  ) : p.card_id ? (
                     <Link to={`/cards/${p.card_id}`} className="text-xs text-blue-600 hover:underline dark:text-blue-400">
                       {p.titulo_do_card ?? `Card #${p.card_id}`}
                     </Link>
@@ -259,7 +292,11 @@ export default function LiberacoesCnpj({ onMudou }: Props) {
             <p className="text-sm text-slate-700 dark:text-slate-300">
               <strong>{decisao.pedido.solicitante}</strong> pediu para{" "}
               {TIPOS_DE_LIBERACAO[decisao.pedido.kind]?.acao ?? "liberar o CNPJ da empresa"}{" "}
-              <strong>{decisao.pedido.empresa}</strong>. O CNPJ estava {decisao.pedido.blocked_with}.
+              <strong>{decisao.pedido.empresa}</strong>
+              {ehOportunidade(decisao.pedido) && decisao.pedido.parceiro && <> (parceiro {decisao.pedido.parceiro})</>}.{" "}
+              {ehOportunidade(decisao.pedido)
+                ? <>O CNPJ está com: {decisao.pedido.blocked_with}.</>
+                : <>O CNPJ estava {decisao.pedido.blocked_with}.</>}
             </p>
             <p className="text-sm text-slate-700 dark:text-slate-300">Motivo: {decisao.pedido.reason}</p>
             <FormField
@@ -270,9 +307,11 @@ export default function LiberacoesCnpj({ onMudou }: Props) {
               <Textarea value={nota} maxLength={500} rows={3} onChange={(e) => setNota(e.target.value)} />
             </FormField>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {liberando
-                ? "O card é criado (ou a empresa vinculada) em nome de quem pediu, e a liberação fica no histórico do card."
-                : "Quem pediu recebe o motivo no sino."}
+              {!liberando
+                ? "Quem pediu recebe o motivo no sino."
+                : ehOportunidade(decisao.pedido)
+                  ? "A oportunidade nasce no Pipeline do parceiro (Novo Lead, elegibilidade Em análise). O registro antigo não fecha sozinho."
+                  : "O card é criado (ou a empresa vinculada) em nome de quem pediu, e a liberação fica no histórico do card."}
             </p>
           </div>
         )}
