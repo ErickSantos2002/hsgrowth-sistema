@@ -103,7 +103,8 @@ def _liberacao(user: User, s: semaforo.Situacao, justificativa: Optional[str]) -
 
 
 def _gravar_semaforo(db: Session, user: User, op: PartnerOpportunity,
-                     s: semaforo.Situacao, liberacao: Optional[str]) -> None:
+                     s: semaforo.Situacao, liberacao: Optional[str], historico: Optional[str] = None) -> None:
+    """`historico`: texto do histórico, quando não pode ser a justificativa inteira (o parceiro lê o histórico)."""
     op.cnpj_resultado, op.cnpj_motivo = s.resultado, s.motivo
     op.cnpj_liberado_por_id = user.id if liberacao else None
     op.cnpj_justificativa = liberacao
@@ -111,7 +112,7 @@ def _gravar_semaforo(db: Session, user: User, op: PartnerOpportunity,
         atividades.registrar_evento(
             db, user,
             f"Cadastro liberado pela gestão com o CNPJ em vermelho ({semaforo.MOTIVOS[s.motivo]}). "
-            f"Justificativa: {liberacao}",
+            f"Justificativa: {historico or liberacao}",
             opportunity_id=op.id,
         )
 
@@ -124,10 +125,12 @@ def listar(db: Session, user: User, partner_id: Optional[int] = None) -> List[Pa
 
 
 def criar(db: Session, user: User, dados: OportunidadeCreate,
-          liberacao_cnpj: Optional[str] = None, liberado_por_id: Optional[int] = None) -> PartnerOpportunity:
+          liberacao_cnpj: Optional[str] = None, liberado_por_id: Optional[int] = None,
+          historico_cnpj: Optional[str] = None) -> PartnerOpportunity:
     """
     `liberacao_cnpj`/`liberado_por_id`: pedido de liberação do parceiro aprovado pela gestão
     (liberacoes.liberar). A trava fica dispensada só para ele e o histórico registra quem liberou.
+    `historico_cnpj`: o texto do histórico, sem dizer com quem o CNPJ estava.
     """
     acesso.exigir_escrita(user)
     _so_venda(user, dados.modality)
@@ -166,7 +169,7 @@ def criar(db: Session, user: User, dados: OportunidadeCreate,
     db.add(op)
     db.flush()
     atividades.registrar_evento(db, user, "Oportunidade cadastrada", opportunity_id=op.id, tipo="card_created")
-    _gravar_semaforo(db, user, op, s, liberacao)
+    _gravar_semaforo(db, user, op, s, liberacao, historico=historico_cnpj)
     if liberado_por_id:
         op.cnpj_liberado_por_id = liberado_por_id
     clientes.vincular(db, user, op)

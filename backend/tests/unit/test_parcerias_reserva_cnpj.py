@@ -129,6 +129,31 @@ def test_parceiro_barrado_pede_e_gestao_libera(client, db, manager_headers):
     assert db.query(PartnerOpportunity).count() == 2   # a antiga NÃO fecha sozinha
 
 
+def test_historico_da_oportunidade_liberada_nao_mostra_com_quem_estava(client, db, manager_headers):
+    """O parceiro lê o histórico da oportunidade: ali não pode aparecer o registro antigo."""
+    from app.models.partner_activity import PartnerActivity
+
+    _parada(db, parceiro(db, "Antigo"))
+    novo = parceiro(db, "Novo", cnpj=CNPJ_B)
+    h = headers(usuario(db, "partner", "dono@novo.com", novo))
+    pedido = client.post(LIB, json={"kind": "criar_oportunidade", "reason": "O cliente me procurou.",
+                                    "payload": NOVA}, headers=h).json()
+    estava = db.query(CnpjReleaseRequest).get(pedido["id"]).blocked_with
+
+    lib = client.post(f"{LIB}/{pedido['id']}/liberar", json={"nota": "Ok."}, headers=manager_headers)
+    assert lib.status_code == 200, lib.text
+    db.expire_all()
+    op = db.query(PartnerOpportunity).get(lib.json()["opportunity_id"])
+    eventos = " | ".join(a.description for a in db.query(PartnerActivity).filter(
+        PartnerActivity.opportunity_id == op.id))
+    assert "liberado" in eventos.lower() and "O cliente me procurou" in eventos
+    assert estava not in eventos and "estava" not in eventos
+    # A gestão continua vendo o detalhe na justificativa (o parceiro não recebe esse campo).
+    assert estava in op.cnpj_justificativa
+    # Motivo e observação que já terminam com ponto não viram "..".
+    assert ".." not in op.cnpj_justificativa and ".." not in eventos
+
+
 def test_parceiro_ve_so_os_proprios_pedidos_e_filtro_por_origem(client, db, manager_headers):
     _parada(db, parceiro(db, "Antigo"))
     novo = parceiro(db, "Novo", cnpj=CNPJ_B)

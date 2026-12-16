@@ -299,13 +299,14 @@ def liberar(db: Session, gestor: User, pedido_id: int, nota: Optional[str] = Non
     if not vendedor or not vendedor.is_active or vendedor.is_deleted:
         raise _erro(status.HTTP_422_UNPROCESSABLE_ENTITY, "Quem pediu não está mais ativo. Recuse o pedido.")
 
-    texto = f"CNPJ liberado por {gestor.name} a pedido de {vendedor.name}: {p.reason}."
+    # Sem "(estava ...)": é o que o parceiro pode ler no histórico da oportunidade.
+    publico = f"CNPJ liberado por {gestor.name} a pedido de {vendedor.name}: {p.reason.strip().rstrip('.')}."
     if observacao:
-        texto += f" Observação: {observacao}."
-    texto += f" (estava {p.blocked_with})"
+        publico += f" Observação: {observacao.rstrip('.')}."
+    texto = f"{publico} (estava {p.blocked_with})"
 
     if p.kind == "criar_oportunidade":
-        return _liberar_oportunidade(db, gestor, p, vendedor, texto, observacao)
+        return _liberar_oportunidade(db, gestor, p, vendedor, texto, publico, observacao)
 
     from app.services.card_service import CardService
     servico = CardService(db)
@@ -348,15 +349,19 @@ def liberar(db: Session, gestor: User, pedido_id: int, nota: Optional[str] = Non
 
 
 def _liberar_oportunidade(db: Session, gestor: User, p: CnpjReleaseRequest, quem_pediu: User,
-                          texto: str, observacao: Optional[str]) -> CnpjReleaseRequest:
-    """Cria a oportunidade em nome do parceiro, com a trava dispensada só para este pedido."""
+                          texto: str, publico: str, observacao: Optional[str]) -> CnpjReleaseRequest:
+    """
+    Cria a oportunidade em nome do parceiro, com a trava dispensada só para este pedido.
+    `texto` (com quem o CNPJ estava) fica na justificativa, que o parceiro não recebe;
+    o histórico, que o parceiro lê, leva só `publico`.
+    """
     from app.schemas.parcerias import OportunidadeCreate
     from app.services.parcerias import oportunidades
 
     pedido_id = p.id
     try:
         op = oportunidades.criar(db, quem_pediu, OportunidadeCreate(**(p.payload or {})),
-                                 liberacao_cnpj=texto, liberado_por_id=gestor.id)
+                                 liberacao_cnpj=texto, liberado_por_id=gestor.id, historico_cnpj=publico)
     except HTTPException:
         db.rollback()
         raise
