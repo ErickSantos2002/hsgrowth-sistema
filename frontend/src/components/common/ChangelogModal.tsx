@@ -25,6 +25,13 @@ interface ChangelogVersion {
  */
 const CHANGELOG: ChangelogVersion[] = [
   {
+    version: "1.11.47",
+    date: "16/12/2026",
+    entries: [
+      { type: "fix", text: "Liberação de CNPJ do parceiro: o histórico da oportunidade não mostra mais com quem o CNPJ estava." },
+    ],
+  },
+  {
     version: "1.11.46",
     date: "15/12/2026",
     entries: [
