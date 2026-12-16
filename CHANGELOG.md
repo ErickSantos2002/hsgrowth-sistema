@@ -5,6 +5,14 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.11.47] — 16/12/2026
+
+### Corrigido
+- **Parcerias — pedido de liberação do parceiro:** ao liberar, o histórico da oportunidade (que o
+  parceiro lê) não mostra mais com quem o CNPJ estava; esse detalhe fica só na justificativa, que o
+  parceiro não vê. Também some o ponto duplo ("..") no texto da liberação quando o motivo ou a
+  observação já terminam com ponto (vale para Vendas também).
+
 ## [1.11.46] — 15/12/2026
 
 ### Alterado
