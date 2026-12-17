@@ -9,6 +9,7 @@ from email_validator import EmailNotValidError, validate_email
 from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
 
 from app.schemas.acessos import ModoDeAcesso
+from app.services.parcerias import listas
 from app.services.parcerias.cnpj import cnpj_valido, normalizar_cnpj, so_digitos
 
 # Maior valor que cabe nas colunas Numeric(12, 2); acima disso o Postgres recusa.
@@ -108,6 +109,8 @@ def _uf_opcional(valor: Optional[str]) -> Optional[str]:
         return None
     if not re.fullmatch(r"[A-Z]{2}", valor):
         raise ValueError("UF com 2 letras")
+    if valor not in listas.UFS:
+        raise ValueError("UF inválida")
     return valor
 
 
@@ -121,6 +124,13 @@ class EtapaOut(BaseModel):
 class EtapasResponse(BaseModel):
     aquisicao: List[EtapaOut]
     oportunidades: List[EtapaOut]
+    motivos_perda_parceiro: List[str] = []
+
+
+class PerdaParceiroRequest(BaseModel):
+    """Marcar o parceiro como Perdido (só a gestão)."""
+    motivo: str = Field(..., max_length=255)
+    detalhe: Optional[str] = Field(None, max_length=2000)
 
 
 class MoverRequest(BaseModel):
@@ -171,6 +181,26 @@ class ParceiroCreate(BaseModel):
     @classmethod
     def _pix_em_branco(cls, valor):
         return (valor or "").strip() or None
+
+    @field_validator("partner_type")
+    @classmethod
+    def _tipo_da_lista(cls, valor):
+        return listas.opcao(valor, listas.TIPOS_DE_PARCEIRO, "Tipo de parceiro")
+
+    @field_validator("origin")
+    @classmethod
+    def _origem_da_lista(cls, valor):
+        return listas.opcao(valor, listas.ORIGENS, "Origem do parceiro")
+
+    @field_validator("region")
+    @classmethod
+    def _ufs_da_lista(cls, valor):
+        return listas.normalizar_ufs(valor)
+
+    @field_validator("segment")
+    @classmethod
+    def _setores_da_lista(cls, valor):
+        return listas.normalizar_setores(valor)
 
 
 class ParceiroUpdate(ParceiroCreate):
@@ -460,6 +490,11 @@ class OportunidadeCreate(BaseModel):
     def _validar_uf(cls, valor):
         return _obrigatorio(_uf_opcional(valor), "Informe a UF")
 
+    @model_validator(mode="after")
+    def _segmento_do_setor(self):
+        listas.conferir_segmento(self.sector, self.company_segment)
+        return self
+
 
 class OportunidadeUpdate(BaseModel):
     seller_member_id: Optional[int] = None
@@ -701,6 +736,8 @@ class RegistroSemaforo(BaseModel):
     libera_em: Optional[date] = None
     parceiro: Optional[str] = None
     desde: datetime
+    # Registro parado: "sem movimentação desde".
+    ultimo_movimento: Optional[datetime] = None
 
 
 class ConsultaCnpjResponse(BaseModel):
@@ -711,6 +748,19 @@ class ConsultaCnpjResponse(BaseModel):
     libera_em: Optional[date] = None
     # Vazio para o parceiro: ele vê só a cor e a frase.
     registros: List[RegistroSemaforo] = []
+
+
+class DadosCnpjResponse(BaseModel):
+    """Dados públicos do CNPJ para preencher a empresa (não conta no limite de consultas)."""
+    cnpj: str
+    razao_social: Optional[str] = None
+    nome_fantasia: Optional[str] = None
+    cidade: Optional[str] = None
+    uf: Optional[str] = None
+    cnae: Optional[str] = None
+    cnae_descricao: Optional[str] = None
+    setor_sugerido: Optional[str] = None
+    fonte: Optional[str] = None
 
 
 class RegrasCnpjResponse(BaseModel):
@@ -1112,6 +1162,7 @@ class DashHS(DashSecoes):
     ranking_empresas: List[DashRankingEmpresa]
     ranking_hunters: List[DashRankingHunter]
     paradas: List[DashCarteiraItem]
+    situacoes: Dict[str, int] = {}
     comissoes: DashComissoes
     riscos: DashRiscosHS
 

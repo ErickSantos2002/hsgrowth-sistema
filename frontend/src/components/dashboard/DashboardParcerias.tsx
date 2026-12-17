@@ -5,7 +5,7 @@ import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from "recharts";
 import {
-  AlertTriangle, Calendar, CheckCircle2, Clock, Handshake, Hourglass, LayoutDashboard, ShieldAlert,
+  AlertTriangle, BadgeCheck, Calendar, CheckCircle2, Rocket, Clock, Handshake, Hourglass, LayoutDashboard, ShieldAlert,
   ShoppingCart, Sparkles, Target, TrendingUp, UserX, Users, Wallet, type LucideIcon,
 } from "lucide-react";
 import { BaseModal, Pagination, SelectMenu } from "../common";
@@ -564,6 +564,20 @@ const DashboardParcerias: React.FC<Props> = ({ semTitulo, filtrosEm }) => {
                 icon={<Wallet size={18} className="text-purple-500" />} iconBg="bg-purple-500/20"
                 label="Ticket médio" value={ticket} format="currency"
               />
+              {painel.visao === "hs" && (
+                <>
+                  <KpiCard className={kpi}
+                    icon={<BadgeCheck size={18} className="text-blue-500" />} iconBg="bg-blue-500/20"
+                    label="Parceiros ativos" value={painel.situacoes?.ativo ?? 0} format="number"
+                    info="Empresas que aceitaram os termos e ainda não usaram o canal. Situação de hoje (não depende do período)."
+                  />
+                  <KpiCard className={kpi}
+                    icon={<Rocket size={18} className="text-emerald-500" />} iconBg="bg-emerald-500/20"
+                    label="Parceiros ativados" value={painel.situacoes?.ativado ?? 0} format="number"
+                    info="Empresas que já usaram o canal: oportunidade validada, proposta enviada ou venda confirmada. Situação de hoje."
+                  />
+                </>
+              )}
               {painel.visao !== "vendedor" && (
                 <>
                   <KpiCard className={kpi}
@@ -696,7 +710,7 @@ const DashboardParcerias: React.FC<Props> = ({ semTitulo, filtrosEm }) => {
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <Bloco titulo="Empresas paradas" icone={<Hourglass size={16} className="text-amber-500" />}>
                 {painel.paradas.length === 0 ? (
-                  <Vazio texto="Nenhuma empresa parada. Todas as empresas ativadas têm movimento recente." />
+                  <Vazio texto="Nenhuma empresa parada. Todas as empresas ativas e ativadas têm movimento recente." />
                 ) : (
                   <TabelaPaginada itens={painel.paradas} rotulo="empresas" colunas={[{ rotulo: "Empresa" }, { rotulo: "Última venda" }, { rotulo: "Última atividade" }, { rotulo: "Situação" }]} linha={(p) => (
                       <tr key={p.partner_id}>

@@ -140,7 +140,7 @@ const NotificacoesConfig: React.FC = () => {
             <Linha titulo="Proteção do CNPJ da oportunidade" descricao="3 dias antes de uma oportunidade perder a proteção por falta de atividade, e no dia em que perde. Sino e e-mail.">
               <Interruptor ligado={prefs.parcerias_protecao} onChange={(v) => alternar("parcerias_protecao", v)} />
             </Linha>
-            <Linha titulo="Convite sem ativação" descricao="Quando uma empresa ou hunter convidado passa de 23 e de 30 dias sem aceitar os termos. Sino e e-mail.">
+            <Linha titulo="Convite e parceiro sem uso" descricao="Convidado sem aceitar os termos (23 e 30 dias) e parceiro ativo há 30 dias sem oportunidade. Sino e e-mail.">
               <Interruptor ligado={prefs.parcerias_convite} onChange={(v) => alternar("parcerias_convite", v)} />
             </Linha>
           </div>

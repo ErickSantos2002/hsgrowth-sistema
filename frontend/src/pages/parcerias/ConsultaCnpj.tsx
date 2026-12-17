@@ -124,7 +124,7 @@ export default function ConsultaCnpj() {
         actions={<BotaoRegrasSemaforo comTexto />}
       />
 
-      {/* Abas no mesmo formato das de Configurações; parceiro e hunter não têm Liberações. */}
+      {/* Abas no mesmo formato das de Configurações; desde a Entrega C o parceiro também vê os pedidos dele. */}
       {veLiberacoes && (
         <div className="mb-6 grid grid-cols-2 overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-slate-700/50 dark:bg-slate-800/50">
           {([["consulta", "Consulta", Search], ["liberacoes", "Liberações", ShieldQuestion]] as const).map(([id, rotulo, Icone]) => (

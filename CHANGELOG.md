@@ -5,6 +5,89 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.11.47] — 16/12/2026
+
+### Corrigido
+- **Parcerias — pedido de liberação do parceiro:** ao liberar, o histórico da oportunidade (que o
+  parceiro lê) não mostra mais com quem o CNPJ estava; esse detalhe fica só na justificativa, que o
+  parceiro não vê. Também some o ponto duplo ("..") no texto da liberação quando o motivo ou a
+  observação já terminam com ponto (vale para Vendas também).
+
+## [1.11.46] — 15/12/2026
+
+### Alterado
+- **Reserva de CNPJ (feedback da Klose) — vale para Parcerias e Vendas:** card ou oportunidade **aberto
+  e parado** (sem nada agendado e sem movimento há mais de 10 dias) agora **bloqueia** o CNPJ com o
+  motivo "Parado". Antes ele sumia da consulta e o CNPJ aparecia Livre, abrindo dois registros da mesma
+  empresa. Quem quiser cadastrar pede liberação; o registro antigo não fecha sozinho.
+- **Consulta de CNPJ:** mostra "sem movimentação desde dd/mm/aaaa" no registro parado, e as regras do
+  semáforo explicam o Parado.
+- **Trava de Vendas:** a mensagem mostra o caso mais forte (em negociação antes de parado) e, no parado,
+  desde quando o card está sem movimentação.
+
+### Adicionado
+- **Parceiro pede liberação de CNPJ:** no vermelho, a Nova Oportunidade tem "Pedir liberação à H&S"
+  (motivo + dados da oportunidade); a oportunidade só entra no Pipeline quando admin ou gerente liberam.
+  O parceiro vê os próprios pedidos na aba Liberações (sem ver com quem o CNPJ está); a gestão filtra
+  Vendas e Parceiros.
+
+### Banco de dados
+- Migration aditiva `6e7f8a9b0c1d` (`cnpj_release_requests`: `partner_id`, `opportunity_id`). Pode rodar
+  antes do código.
+
+### Aviso ao time de Vendas
+- Cards abertos e parados de outro vendedor passam a pedir liberação. Medição na produção em
+  15/12/2026: 62 cards parados (61 CNPJs), 58 deles da mesma vendedora; 40 sem movimento há mais de 90
+  dias. Script de conferência: `python scripts/parcerias/medir_cards_parados.py` (só leitura).
+
+## [1.11.45] — 15/12/2026
+
+### Alterado
+- **Aquisição de Parceiros — Ativo x Ativado (feedback da Klose):** aceitar os termos agora deixa o
+  parceiro **Ativo**; ele vira **Ativado** sozinho no primeiro uso do canal (oportunidade validada,
+  oportunidade em Proposta ou além, ou venda confirmada), com a data e o motivo no cabeçalho do card.
+  O dashboard da H&S mostra Parceiros ativos e Parceiros ativados, e "Empresas paradas" passa a
+  incluir as ativas sem uso.
+- **Card do parceiro:** CNPJ só em "Dados do parceiro"; os três botões Salvar viram uma faixa
+  "Alterações não salvas · Descartar · Salvar" no pé da coluna, que só aparece quando há alteração;
+  sair do card com alteração pendente pergunta antes. Equipe e Acessos ao CRM viram um bloco só,
+  "Equipe", com etiqueta Responsável da empresa / Vendedor.
+
+### Adicionado
+- **Parceiro Perdido:** admin e gerente marcam com motivo (Sem interesse, Não assinou os termos, Sem
+  perfil, Outro) e detalhe opcional; Reabrir volta para a situação calculada. Parceiro Perdido não
+  registra oportunidade.
+- **Alerta:** parceiro ativo há 30 dias sem nenhuma oportunidade avisa o Responsável H&S (ou os admins)
+  pelo sino e e-mail, no mesmo interruptor do convite (renomeado "Convite e parceiro sem uso").
+
+### Dados
+- Sem migration. No homo, rodar `python scripts/parcerias/ativo_x_ativado.py --dry` e depois sem
+  `--dry` (parceiros "ativado" sem evidência de uso viram "ativo").
+
+## [1.11.44] — 15/12/2026
+
+### Corrigido
+- **Parcerias — listas cortadas:** nos formulários de parceiro e oportunidade (modais e cards), a lista
+  aberta não é mais cortada pela borda do modal ou do painel: fica por cima da tela e abre para cima
+  quando falta espaço embaixo. Vale para as listas comuns e para Região/Setores.
+- **Região e Setores com mais de 3 itens:** passar o mouse em "N selecionados" mostra quais são.
+
+## [1.11.43] — 15/12/2026
+
+### Alterado
+- **Parcerias — listas fechadas (feedback da Klose):** UF da oportunidade em lista; Segmento passa a
+  depender do Setor (trocar o Setor limpa o Segmento que não serve). No parceiro, Tipo, Origem, Região
+  (várias UFs) e Setores em que atua (vários) viram listas. Empresa indicada por hunter recebe a origem
+  "Indicação de hunter" sozinha. Valores antigos em texto livre continuam até alguém trocar
+  (aparecem como "(antigo)" ou "Antes: ...").
+- **Novo Parceiro:** CNPJ obrigatório e validado; Responsável H&S (opcional) já no cadastro.
+
+### Adicionado
+- **Empresa preenchida pelo CNPJ:** na Nova Oportunidade, depois do Consultar, razão social, cidade, UF
+  e um Setor sugerido pelo CNAE vêm da Receita (só nos campos vazios). No Novo Parceiro, o nome.
+  Rota nova `GET /parcerias/cnpj/{cnpj}/dados` (não conta no limite de consultas).
+- **Aba Oportunidades do parceiro:** os contadores por etapa abrem a lista das oportunidades.
+
 ## [1.11.42] — 14/12/2026
 
 ### Corrigido

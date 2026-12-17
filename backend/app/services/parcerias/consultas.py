@@ -65,6 +65,7 @@ def resposta(cnpj: str, s: semaforo.Situacao, user: User) -> ConsultaCnpjRespons
         RegistroSemaforo(
             tipo=r.tipo, id=r.id, titulo=r.titulo, onde=r.onde, responsavel=r.responsavel,
             cnpj=r.cnpj, motivo=r.motivo, libera_em=r.libera_em, parceiro=r.parceiro, desde=r.desde,
+            ultimo_movimento=r.ultimo_movimento,
         )
         for r in s.registros
     ]

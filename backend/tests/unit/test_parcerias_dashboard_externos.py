@@ -114,7 +114,7 @@ def test_parada_sem_oportunidade_conta_da_ativacao(client, db):
     config_comissoes(db)
     ph, uh = hunter(db)
     a = parceiro(db, "A", indicated_by_partner_id=ph.id, activated_at=datetime.utcnow() - timedelta(days=50))
-    b = parceiro(db, "B", indicated_by_partner_id=ph.id, activated_at=None)
+    b = parceiro(db, "B", indicated_by_partner_id=ph.id, activated_at=None, terms_accepted_at=None)
     b.created_at = datetime.utcnow() - timedelta(days=10)
     db.commit()
     item = {c["partner_id"]: c for c in _painel(client, uh)["carteira"]}

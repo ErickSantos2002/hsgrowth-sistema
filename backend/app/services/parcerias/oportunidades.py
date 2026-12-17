@@ -20,7 +20,7 @@ from app.schemas.parcerias import (
     ProdutoItemCreate,
     ProdutoItemUpdate,
 )
-from app.services.parcerias import acesso, atividades, clientes, comissoes, semaforo
+from app.services.parcerias import acesso, atividades, clientes, comissoes, listas, semaforo, situacao
 from app.services.parcerias.etapas import (
     ETAPAS_OPORTUNIDADE,
     TravaError,
@@ -29,6 +29,9 @@ from app.services.parcerias.etapas import (
 )
 
 ELEGIBILIDADE = {"em_analise": "Em análise", "validada": "Validada", "rejeitada": "Rejeitada"}
+# Chegar a qualquer destas etapas conta como "proposta enviada" para ativar o parceiro
+# (pular Proposta direto para Negociação também conta).
+ETAPAS_COM_PROPOSTA = ("proposta", "negociacao", "aguardando_pedido", "ganho")
 # Campos que não podem ficar vazios na edição (a tela manda campo apagado como null).
 OBRIGATORIOS = {
     "title": "Título", "deal_type": "Tipo de negócio", "sector": "Setor",
@@ -100,7 +103,8 @@ def _liberacao(user: User, s: semaforo.Situacao, justificativa: Optional[str]) -
 
 
 def _gravar_semaforo(db: Session, user: User, op: PartnerOpportunity,
-                     s: semaforo.Situacao, liberacao: Optional[str]) -> None:
+                     s: semaforo.Situacao, liberacao: Optional[str], historico: Optional[str] = None) -> None:
+    """`historico`: texto do histórico, quando não pode ser a justificativa inteira (o parceiro lê o histórico)."""
     op.cnpj_resultado, op.cnpj_motivo = s.resultado, s.motivo
     op.cnpj_liberado_por_id = user.id if liberacao else None
     op.cnpj_justificativa = liberacao
@@ -108,7 +112,7 @@ def _gravar_semaforo(db: Session, user: User, op: PartnerOpportunity,
         atividades.registrar_evento(
             db, user,
             f"Cadastro liberado pela gestão com o CNPJ em vermelho ({semaforo.MOTIVOS[s.motivo]}). "
-            f"Justificativa: {liberacao}",
+            f"Justificativa: {historico or liberacao}",
             opportunity_id=op.id,
         )
 
@@ -120,7 +124,14 @@ def listar(db: Session, user: User, partner_id: Optional[int] = None) -> List[Pa
     return q.order_by(PartnerOpportunity.position, PartnerOpportunity.id.desc()).all()
 
 
-def criar(db: Session, user: User, dados: OportunidadeCreate) -> PartnerOpportunity:
+def criar(db: Session, user: User, dados: OportunidadeCreate,
+          liberacao_cnpj: Optional[str] = None, liberado_por_id: Optional[int] = None,
+          historico_cnpj: Optional[str] = None) -> PartnerOpportunity:
+    """
+    `liberacao_cnpj`/`liberado_por_id`: pedido de liberação do parceiro aprovado pela gestão
+    (liberacoes.liberar). A trava fica dispensada só para ele e o histórico registra quem liberou.
+    `historico_cnpj`: o texto do histórico, sem dizer com quem o CNPJ estava.
+    """
     acesso.exigir_escrita(user)
     _so_venda(user, dados.modality)
     if acesso.eh_externo(user) and not dados.modality:
@@ -137,12 +148,13 @@ def criar(db: Session, user: User, dados: OportunidadeCreate) -> PartnerOpportun
             raise _422("Escolha o parceiro da oportunidade.")
         partner_id = acesso.buscar_parceiro(db, user, dados.partner_id).id
     dono = db.query(Partner).filter(Partner.id == partner_id).first()
-    if not dono or dono.is_deleted or dono.stage == "bloqueado":
-        raise _422("Parceiro bloqueado não registra oportunidade.")
+    if not dono or dono.is_deleted or dono.stage in ("bloqueado", "perdido"):
+        raise _422("Parceiro bloqueado ou perdido não registra oportunidade.")
     _conferir_vendedor(db, partner_id, dados.seller_member_id)
     # Semáforo de novo no servidor (não conta no limite nem entra no histórico).
     s = semaforo.situacao(db, dados.cnpj)
-    liberacao = _liberacao(user, s, dados.cnpj_justificativa)
+    # Pedido liberado pela gestão (liberacoes.liberar): a trava fica dispensada só para ele.
+    liberacao = liberacao_cnpj or _liberacao(user, s, dados.cnpj_justificativa)
 
     agora = datetime.utcnow()
     op = PartnerOpportunity(
@@ -157,7 +169,9 @@ def criar(db: Session, user: User, dados: OportunidadeCreate) -> PartnerOpportun
     db.add(op)
     db.flush()
     atividades.registrar_evento(db, user, "Oportunidade cadastrada", opportunity_id=op.id, tipo="card_created")
-    _gravar_semaforo(db, user, op, s, liberacao)
+    _gravar_semaforo(db, user, op, s, liberacao, historico=historico_cnpj)
+    if liberado_por_id:
+        op.cnpj_liberado_por_id = liberado_por_id
     clientes.vincular(db, user, op)
     db.commit()
     db.refresh(op)
@@ -191,6 +205,18 @@ def atualizar(db: Session, user: User, opportunity_id: int, dados: OportunidadeU
     for campo, nome in OBRIGATORIOS.items():
         if campo in campos and campos[campo] is None:
             raise _422(f"{nome} é obrigatório.")
+    # Segmento depende do setor: escolhido agora, tem de ser do setor final;
+    # trocar o setor apaga o segmento que não serve mais. Texto antigo fica até mexerem.
+    setor_final = campos.get("sector", op.sector)
+    if "company_segment" in campos:
+        try:
+            listas.conferir_segmento(setor_final, campos["company_segment"])
+        except ValueError as erro:
+            raise _422(str(erro))
+        campos["company_segment"] = (campos["company_segment"] or "").strip() or None
+    elif "sector" in campos and campos["sector"] != op.sector \
+            and not listas.segmento_vale(setor_final, op.company_segment):
+        campos["company_segment"] = None
     if "seller_member_id" in campos and acesso.eh_vendedor_do_parceiro(user) \
             and campos["seller_member_id"] != op.seller_member_id:
         raise _422("Só o dono do parceiro ou a H&S trocam o vendedor da oportunidade.")
@@ -249,6 +275,8 @@ def mover(db: Session, user: User, opportunity_id: int, req: MoverRequest) -> Pa
                 db, op, f"Saiu de Ganho para {nome_da_etapa(ETAPAS_OPORTUNIDADE, req.stage)}")
         if origem == "perdido":
             op.loss_reason = op.loss_detail = None
+        if req.stage in ETAPAS_COM_PROPOSTA:
+            situacao.registrar_uso(db, op, "proposta_enviada", user)
         atividades.registrar_evento(
             db, user,
             f"Etapa: {nome_da_etapa(ETAPAS_OPORTUNIDADE, origem)} → {nome_da_etapa(ETAPAS_OPORTUNIDADE, req.stage)}",
@@ -281,6 +309,8 @@ def definir_elegibilidade(db: Session, user: User, opportunity_id: int,
     if nota:
         descricao += f" — {nota}"
     atividades.registrar_evento(db, user, descricao, opportunity_id=op.id)
+    if req.status == "validada":
+        situacao.registrar_uso(db, op, "oportunidade_validada", user)
     db.commit()
     db.refresh(op)
     return op
@@ -309,6 +339,7 @@ def confirmar_ganho(db: Session, user: User, opportunity_id: int, req: GanhoRequ
         op.won_confirmed_by_id = user.id
         atividades.registrar_evento(db, user, "Ganho confirmado", opportunity_id=op.id)
         comissoes.gerar(db, op, agora)
+        situacao.registrar_uso(db, op, "primeira_venda", user)
     else:
         motivo = (req.motivo or "").strip()
         if not motivo:

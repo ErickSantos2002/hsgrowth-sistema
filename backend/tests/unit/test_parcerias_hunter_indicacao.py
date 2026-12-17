@@ -122,7 +122,7 @@ def test_email_recusado_nao_deixa_parceiro_orfao(client, db, emails, monkeypatch
 def test_gestao_cadastra_com_hunter_indicador(client, db, manager_headers):
     h, _ = hunter(db)
     r = client.post(f"{URL}/parceiros", headers=manager_headers,
-                    json={"name": "Nova", "indicated_by_partner_id": h.id, "pix_key": "a@b.com"})
+                    json={"name": "Nova", "cnpj": "11444777000161", "indicated_by_partner_id": h.id, "pix_key": "a@b.com"})
     assert r.status_code == 201, r.text
     assert r.json()["indicated_by_partner_id"] == h.id and r.json()["pix_key"] == "a@b.com"
     assert r.json()["indicated_by_name"] == "Hunter" and r.json()["kind"] == "empresa"
@@ -131,7 +131,7 @@ def test_gestao_cadastra_com_hunter_indicador(client, db, manager_headers):
 def test_gestao_cadastra_com_indicador_que_nao_e_hunter_422(client, db, manager_headers):
     outra = parceiro(db, "Empresa")
     r = client.post(f"{URL}/parceiros", headers=manager_headers,
-                    json={"name": "Nova", "indicated_by_partner_id": outra.id})
+                    json={"name": "Nova", "cnpj": "11444777000161", "indicated_by_partner_id": outra.id})
     assert r.status_code == 422
 
 

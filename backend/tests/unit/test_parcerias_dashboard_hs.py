@@ -160,3 +160,19 @@ def test_ranking_desempate_sem_diferenciar_caixa(client, db, admin_headers):
         _venda(client, db, p, 100, admin_headers)
     r = _painel(client, admin_headers)
     assert [x["nome"] for x in r["ranking_empresas"]] == ["alfa", "bravo", "Charlie"]
+
+
+def test_conta_ativos_e_ativados(client, db, admin_headers):
+    parceiro(db, "A", stage="ativo")
+    parceiro(db, "B", stage="ativado")
+    parceiro(db, "C", stage="ativado")
+    parceiro(db, "P", stage="potencial")
+    hunter(db)  # hunter não entra na conta
+    r = _painel(client, admin_headers)
+    assert r["situacoes"] == {"ativo": 1, "ativado": 2}
+
+
+def test_ativo_sem_uso_tambem_aparece_parado(client, db, admin_headers):
+    parceiro(db, "Ativa", stage="ativo", terms_accepted_at=datetime.utcnow() - timedelta(days=40))
+    r = _painel(client, admin_headers)
+    assert [x["nome"] for x in r["paradas"]] == ["Ativa"]

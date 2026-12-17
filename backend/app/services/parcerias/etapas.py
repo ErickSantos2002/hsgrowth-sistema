@@ -4,8 +4,9 @@ Etapas fixas dos dois boards de Parcerias e as travas das oportunidades.
 As etapas ficam no código, não em listas editáveis: as travas dependem delas,
 e renomear ou reordenar uma lista pela tela quebraria a regra.
 
-A Aquisição tem só 4 situações (potencial, convidado, ativado, bloqueado) e o
-card não anda na mão: elas mudam com o convite, o aceite dos termos e o Bloquear.
+A Aquisição tem 6 situações: potencial, convidado, ativo (aceitou os termos),
+ativado (usou o canal), bloqueado e perdido. Elas mudam com o convite, o aceite, o
+primeiro uso do canal, o Bloquear e o Perdido; o card não anda na mão.
 
 A trava é acumulada: para estar numa etapa, o card cumpre as exigências de
 todas as etapas anteriores. Assim pular etapa não fura a trava.
@@ -23,9 +24,14 @@ class Etapa:
 ETAPAS_AQUISICAO = (
     Etapa("potencial", "Potencial"),
     Etapa("convidado", "Convidado"),
+    Etapa("ativo", "Ativo"),
     Etapa("ativado", "Ativado"),
     Etapa("bloqueado", "Bloqueado"),
+    Etapa("perdido", "Perdido"),
 )
+
+# Motivos do Perdido do parceiro (só a gestão marca).
+MOTIVOS_PERDA_PARCEIRO = ("Sem interesse", "Não assinou os termos", "Sem perfil", "Outro")
 
 ETAPAS_OPORTUNIDADE = (
     Etapa("novo_lead", "Novo Lead"),

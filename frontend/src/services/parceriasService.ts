@@ -1,4 +1,5 @@
 import api from "./api";
+import { limparDocumento } from "../utils/formatters";
 import type { ModoAcesso, StatusAcesso, ConviteResposta } from "./acessosService";
 import type { AtividadeCard, AtividadesApi } from "./serviceActivityService";
 
@@ -12,6 +13,8 @@ export interface Etapa {
 export interface EtapasParcerias {
   aquisicao: Etapa[];
   oportunidades: Etapa[];
+  /** Motivos do Perdido do parceiro (só a gestão marca). */
+  motivos_perda_parceiro?: string[];
 }
 
 export interface ParceiroForm {
@@ -220,6 +223,21 @@ export interface RegistroSemaforo {
   libera_em?: string | null;
   parceiro?: string | null;
   desde: string;
+  /** Registro parado: data do último movimento ("sem movimentação desde"). */
+  ultimo_movimento?: string | null;
+}
+
+/** Dados públicos do CNPJ (Receita) para preencher a empresa. */
+export interface DadosCnpj {
+  cnpj: string;
+  razao_social: string | null;
+  nome_fantasia: string | null;
+  cidade: string | null;
+  uf: string | null;
+  cnae: string | null;
+  cnae_descricao: string | null;
+  setor_sugerido: string | null;
+  fonte: string | null;
 }
 
 export interface ConsultaCnpj {
@@ -514,6 +532,8 @@ export interface DashHS extends DashSecoes {
   visao: "hs"; vendas: DashVendas;
   ranking_empresas: DashRankingEmpresa[]; ranking_hunters: DashRankingHunter[];
   paradas: DashCarteiraItem[]; comissoes: DashComissoes; riscos: DashRiscosHS;
+  /** Klose, Regra 2: empresas Ativas (aceitaram os termos) e Ativadas (já usaram o canal), hoje. */
+  situacoes?: Record<string, number>;
 }
 export type DashboardParcerias = DashVendedor | DashEmpresa | DashHunter | DashHS;
 export interface DashFiltroItem { id: number; nome: string }
@@ -583,6 +603,14 @@ const parceriasService = {
   },
   async desbloquear(id: number) {
     return (await api.post<Parceiro>(`${BASE}/parceiros/${id}/desbloquear`)).data;
+  },
+  /** Marca o parceiro como Perdido (só a gestão). */
+  async perderParceiro(id: number, motivo: string, detalhe?: string) {
+    return (await api.post<Parceiro>(`${BASE}/parceiros/${id}/perder`, { motivo, detalhe: detalhe || null })).data;
+  },
+  /** Reabre o Perdido: volta para a situação calculada (Potencial, Convidado, Ativo ou Ativado). */
+  async reabrirParceiro(id: number) {
+    return (await api.post<Parceiro>(`${BASE}/parceiros/${id}/reabrir`)).data;
   },
 
   // Termos do Programa
@@ -677,6 +705,10 @@ const parceriasService = {
   // Consulta de CNPJ (Entrega 2)
   async consultarCnpj(cnpj: string) {
     return (await api.post<ConsultaCnpj>(`${BASE}/consulta-cnpj`, { cnpj })).data;
+  },
+  /** Dados públicos do CNPJ (Receita) para preencher a empresa. Não conta no limite de consultas. */
+  async dadosDoCnpj(cnpj: string) {
+    return (await api.get<DadosCnpj>(`${BASE}/cnpj/${limparDocumento(cnpj)}/dados`)).data;
   },
   async resumoConsultas() {
     return (await api.get<ResumoConsultas>(`${BASE}/consulta-cnpj/resumo`)).data;

@@ -25,6 +25,69 @@ interface ChangelogVersion {
  */
 const CHANGELOG: ChangelogVersion[] = [
   {
+    version: "1.11.47",
+    date: "16/12/2026",
+    entries: [
+      { type: "fix", text: "Liberação de CNPJ do parceiro: o histórico da oportunidade não mostra mais com quem o CNPJ estava." },
+    ],
+  },
+  {
+    version: "1.11.46",
+    date: "15/12/2026",
+    entries: [
+      { type: "feature", text: "Card ou oportunidade parado agora bloqueia o CNPJ: para cadastrar, peça liberação." },
+      { type: "feature", text: "Parceiro pode pedir liberação de CNPJ pela Nova Oportunidade." },
+      { type: "feature", text: "Aba Liberações com pedidos de Vendas e Parceiros, com filtro." },
+    ],
+  },
+  {
+    version: "1.11.45",
+    date: "15/12/2026",
+    entries: [
+      { type: "feature", text: "Parcerias: parceiro Ativo (aceitou os termos) e Ativado (usou o canal) separados; o Ativado muda sozinho." },
+      { type: "feature", text: "Parceiro Perdido com motivo, e Reabrir (só admin e gerente)." },
+      { type: "feature", text: "Card do parceiro com um Salvar só, que aparece quando há alteração, e aviso ao sair sem salvar." },
+      { type: "feature", text: "Equipe e Acessos ao CRM juntos no bloco Equipe do card do parceiro." },
+      { type: "feature", text: "Alerta de parceiro ativo há 30 dias sem oportunidade; dashboard com parceiros ativos e ativados." },
+    ],
+  },
+  {
+    version: "1.11.44",
+    date: "15/12/2026",
+    entries: [
+      {
+        type: "fix",
+        text: "Parcerias: as listas dos cadastros de parceiro e oportunidade não ficam mais cortadas na borda do modal ou do card.",
+      },
+      {
+        type: "fix",
+        text: "Região e Setores: passar o mouse em \"N selecionados\" mostra quais são.",
+      },
+    ],
+  },
+  {
+    version: "1.11.43",
+    date: "15/12/2026",
+    entries: [
+      {
+        type: "feature",
+        text: "Parcerias: UF, Segmento (pelo Setor), Tipo, Origem, Região e Setores em que atua agora são listas.",
+      },
+      {
+        type: "feature",
+        text: "Nova Oportunidade: a empresa é preenchida pela Receita depois do Consultar.",
+      },
+      {
+        type: "feature",
+        text: "Novo Parceiro: CNPJ obrigatório e Responsável H&S no cadastro.",
+      },
+      {
+        type: "feature",
+        text: "Card do parceiro: os contadores da aba Oportunidades abrem a lista.",
+      },
+    ],
+  },
+  {
     version: "1.11.42",
     date: "14/12/2026",
     entries: [

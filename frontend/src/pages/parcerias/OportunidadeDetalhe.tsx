@@ -16,6 +16,7 @@ import { OBRIGATORIOS_EMPRESA_CONTATO, errosDoForm, faltando, paraTela, propsDeT
 import { useAuth } from "../../hooks/useAuth";
 import { showError, showSuccess } from "../../utils/toast";
 import { DEAL_TYPES, LOSS_REASONS_ACQUISITION, RELATIONSHIP_TYPES, SECTORS } from "../../constants/blueprintOptions";
+import { SEGMENTOS_POR_SETOR, opcoesComAntigo, opcoesDeUf } from "../../constants/listasParcerias";
 import {
   ELEGIBILIDADE_COR, ELEGIBILIDADE_LABEL, MOTIVO_SEMAFORO, PERFIS_DO_PARCEIRO, PERFIS_GESTAO, PERFIS_QUE_EDITAM,
   SEMAFORO_COR, SEMAFORO_LABEL, formatarMoeda,
@@ -103,6 +104,10 @@ export default function OportunidadeDetalhe() {
       ) as OportunidadeForm;
       // O vendedor do parceiro não troca o responsável (o backend recusa).
       if (ehVendedor || ehHunter) delete dados.seller_member_id;
+      // Segmento e UF viraram lista: um valor antigo (texto livre) que ninguém mexeu não volta,
+      // senão o backend recusa o Salvar inteiro.
+      if ((dados.company_segment ?? null) === (op?.company_segment ?? null)) delete dados.company_segment;
+      if ((dados.company_state ?? null) === (op?.company_state ?? null)) delete dados.company_state;
       preencher(await parceriasService.atualizarOportunidade(id, dados));
       showSuccess("Oportunidade salva.");
     } catch (err) {
@@ -323,16 +328,17 @@ export default function OportunidadeDetalhe() {
             <div className="space-y-3">
               <FormField label="Título" required><Input {...texto("title")} /></FormField>
               <FormField label="Tipo de negócio" required>
-                <SelectMenu value={form.deal_type ?? ""} disabled={!podeEditar} options={opcoes(DEAL_TYPES)} onChange={(v) => setForm({ ...form, deal_type: v })} />
+                <SelectMenu flutuante value={form.deal_type ?? ""} disabled={!podeEditar} options={opcoes(DEAL_TYPES)} onChange={(v) => setForm({ ...form, deal_type: v })} />
               </FormField>
               <FormField label="Setor" required>
-                <SelectMenu value={form.sector ?? ""} disabled={!podeEditar} options={opcoes(SECTORS)} onChange={(v) => setForm({ ...form, sector: v })} />
+                <SelectMenu flutuante value={form.sector ?? ""} disabled={!podeEditar} options={opcoes(SECTORS)}
+                  onChange={(v) => setForm({ ...form, sector: v, company_segment: "" })} />
               </FormField>
               <FormField label="Tipo de relacionamento" required>
-                <SelectMenu value={form.relationship_type ?? ""} disabled={!podeEditar} options={opcoes(RELATIONSHIP_TYPES)} onChange={(v) => setForm({ ...form, relationship_type: v })} />
+                <SelectMenu flutuante value={form.relationship_type ?? ""} disabled={!podeEditar} options={opcoes(RELATIONSHIP_TYPES)} onChange={(v) => setForm({ ...form, relationship_type: v })} />
               </FormField>
               {!ehHunter && <FormField label="Vendedor responsável">
-                <SelectMenu
+                <SelectMenu flutuante
                   value={form.seller_member_id ? String(form.seller_member_id) : ""}
                   placeholder="Sem vendedor"
                   disabled={!podeEditar || ehVendedor}
@@ -349,7 +355,7 @@ export default function OportunidadeDetalhe() {
                 {ehDoParceiro ? (
                   <Input value="Venda" disabled readOnly />
                 ) : (
-                  <SelectMenu
+                  <SelectMenu flutuante
                     value={form.modality ?? ""}
                     placeholder="Escolha"
                     disabled={!podeEditar}
@@ -378,9 +384,18 @@ export default function OportunidadeDetalhe() {
               )}
               <FormField label="CNPJ" required error={erros.cnpj}><Input {...texto("cnpj")} placeholder="00.000.000/0000-00" /></FormField>
               <FormField label="Razão social" required error={erroDe("company_name")}><Input {...texto("company_name")} /></FormField>
-              <FormField label="Segmento"><Input {...texto("company_segment")} /></FormField>
+              <FormField label="Segmento">
+                <SelectMenu flutuante value={form.company_segment ?? ""} disabled={!podeEditar || !form.sector}
+                  placeholder={form.sector ? "Escolha" : "Escolha o setor antes"}
+                  options={[{ value: "", label: "Nenhum" },
+                    ...opcoesComAntigo(SEGMENTOS_POR_SETOR[form.sector ?? ""] ?? [], op.company_segment)]}
+                  onChange={(v) => setForm({ ...form, company_segment: v })} />
+              </FormField>
               <FormField label="Cidade" required error={erroDe("company_city")}><Input {...texto("company_city")} /></FormField>
-              <FormField label="UF" required error={erroDe("company_state")}><Input {...texto("company_state")} /></FormField>
+              <FormField label="UF" required error={erroDe("company_state")}>
+                <SelectMenu flutuante value={form.company_state ?? ""} disabled={!podeEditar} placeholder="Escolha"
+                  options={opcoesDeUf(op.company_state)} onChange={(v) => setForm({ ...form, company_state: v })} />
+              </FormField>
               <p className="border-t border-gray-200 pt-3 text-xs text-slate-500 dark:border-slate-700/50 dark:text-slate-400">
                 Contato: a pessoa com quem se negocia na empresa (vai para Pessoas do CRM).
               </p>

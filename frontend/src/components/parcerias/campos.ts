@@ -25,9 +25,7 @@ const LIMITE: Record<string, number> = {
 const DICA: Record<string, string> = {
   cnpj: "00.000.000/0000-00",
   company_name: "Razão social que consta no CNPJ",
-  company_segment: "Ex.: Transporte de cargas",
   company_city: "Ex.: Recife",
-  company_state: "Ex.: PE",
   contact_name: "Nome da pessoa com quem você fala na empresa",
   contact_role: "Ex.: Gerente de SST, Compras",
   contact_phone: "(00) 00000-0000",
@@ -35,10 +33,6 @@ const DICA: Record<string, string> = {
   main_contact_name: "Nome do responsável pela empresa",
   main_contact_phone: "(00) 00000-0000",
   main_contact_email: "nome@empresa.com.br",
-  partner_type: "Ex.: Revenda, consultoria de SST",
-  origin: "Ex.: Indicação, evento, LinkedIn",
-  segment: "Ex.: Segurança do trabalho",
-  region: "Ex.: Nordeste, Grande SP",
 };
 
 /**
