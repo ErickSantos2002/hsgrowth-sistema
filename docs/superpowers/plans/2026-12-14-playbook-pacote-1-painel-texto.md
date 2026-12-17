@@ -26,7 +26,7 @@
 |---|---|---|
 | `backend/app/models/guia_etapa.py` | criar | Model `GuiaEtapa` (edições) |
 | `backend/app/models/__init__.py` | alterar | registrar o model |
-| `backend/alembic/versions/2026_12_15_1000-6e7f8a9b0c1d_guias_etapa.py` | criar | tabela `guias_etapa` |
+| `backend/alembic/versions/2026_12_17_1000-7f8a9b0c1d2e_guias_etapa.py` | criar | tabela `guias_etapa` |
 | `backend/app/services/playbook/__init__.py` | criar | pacote |
 | `backend/app/services/playbook/conteudo_padrao.py` | criar | textos padrão + `normalizar_nome_etapa` |
 | `backend/app/repositories/guia_etapa_repository.py` | criar | consultas da tabela |
@@ -50,7 +50,7 @@
 **Files:**
 - Create: `backend/app/models/guia_etapa.py`
 - Modify: `backend/app/models/__init__.py` (após a linha `from app.models.card_person import CardPerson  # noqa`)
-- Create: `backend/alembic/versions/2026_12_15_1000-6e7f8a9b0c1d_guias_etapa.py`
+- Create: `backend/alembic/versions/2026_12_17_1000-7f8a9b0c1d2e_guias_etapa.py`
 - Test: `backend/tests/unit/test_guia_etapa.py`
 
 - [ ] **Step 1: Escrever o teste que falha**
@@ -139,14 +139,14 @@ from app.models.guia_etapa import GuiaEtapa  # noqa
 
 - [ ] **Step 4: Criar a migration (aditiva)**
 
-`backend/alembic/versions/2026_12_15_1000-6e7f8a9b0c1d_guias_etapa.py`:
+`backend/alembic/versions/2026_12_17_1000-7f8a9b0c1d2e_guias_etapa.py`:
 
 ```python
 """Playbook no CRM: textos do painel da etapa editados (tabela guias_etapa)
 
-Revision ID: 6e7f8a9b0c1d
-Revises: 5d6e7f8a9b0c
-Create Date: 2026-12-15 10:00:00
+Revision ID: 7f8a9b0c1d2e
+Revises: 6e7f8a9b0c1d
+Create Date: 2026-12-17 10:00:00
 
 Aditiva: cria a tabela vazia. O texto padrão fica no código; aqui só entram
 as edições feitas em Configurações › Playbook. Pode rodar antes do código.
@@ -155,8 +155,8 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision = '6e7f8a9b0c1d'
-down_revision = '5d6e7f8a9b0c'
+revision = '7f8a9b0c1d2e'
+down_revision = '6e7f8a9b0c1d'
 branch_labels = None
 depends_on = None
 
@@ -188,8 +188,8 @@ def downgrade():
     op.drop_table('guias_etapa')
 ```
 
-Antes de salvar, conferir que o head continua `5d6e7f8a9b0c`:
-`grep -l "down_revision = '5d6e7f8a9b0c'" backend/alembic/versions/*.py` deve listar **só** o arquivo novo. Se listar outro, trocar `down_revision` para o head atual.
+Antes de salvar, conferir que o head continua `6e7f8a9b0c1d`:
+`grep -l "down_revision = '6e7f8a9b0c1d'" backend/alembic/versions/*.py` deve listar **só** o arquivo novo. Se listar outro, trocar `down_revision` para o head atual.
 
 - [ ] **Step 5: Rodar e ver passar**
 
@@ -199,7 +199,7 @@ Expected: `2 passed`
 - [ ] **Step 6: Commit** (perguntar antes)
 
 ```bash
-git add backend/app/models/guia_etapa.py backend/app/models/__init__.py backend/alembic/versions/2026_12_15_1000-6e7f8a9b0c1d_guias_etapa.py backend/tests/unit/test_guia_etapa.py
+git add backend/app/models/guia_etapa.py backend/app/models/__init__.py backend/alembic/versions/2026_12_17_1000-7f8a9b0c1d2e_guias_etapa.py backend/tests/unit/test_guia_etapa.py
 git commit -F - <<'EOF'
 feat(playbook): tabela guias_etapa para as edicoes do painel da etapa
 
@@ -1712,11 +1712,13 @@ EOF
 
 - [ ] **Step 1: Versão**
 
-Usar a próxima versão livre (conferir o topo de `CHANGELOG.md`; em 14/12/2026 era 1.11.42 → **1.11.43**). Atualizar os 3 lugares:
+O Playbook abre a linha **1.12** (marco de versão, como a 1.11.0 abriu Parcerias) → **1.12.0**. Conferir o topo de `CHANGELOG.md`: em 16/12/2026 era 1.11.47; se saiu alguma 1.11.x depois, ajustar o "de" do `MainLayout.tsx`. Atualizar os 3 lugares:
 
 `CHANGELOG.md`, acima da última versão:
 ```markdown
-## [1.11.43] — dd/mm/aaaa
+## [1.12.0] — dd/mm/aaaa
+
+Marco de versão: chega o **Playbook no CRM** (Vendas), Pacote 1.
 
 ### Adicionado
 - **Painel da etapa (Playbook) nos cards de Prospecção e Aquisição:** acima das abas, mostra o
@@ -1729,7 +1731,7 @@ Usar a próxima versão livre (conferir o topo de `CHANGELOG.md`; em 14/12/2026 
 `ChangelogModal.tsx`, no topo do array `CHANGELOG`:
 ```tsx
   {
-    version: "1.11.43",
+    version: "1.12.0",
     date: "dd/mm/aaaa",
     entries: [
       { type: "feature", text: "Painel da etapa no card de Vendas: o que fazer, o que falta para avançar e o prazo de cada etapa." },
@@ -1737,7 +1739,7 @@ Usar a próxima versão livre (conferir o topo de `CHANGELOG.md`; em 14/12/2026 
     ],
   },
 ```
-`MainLayout.tsx`: `HSGrowth CRM v1.11.42` → `HSGrowth CRM v1.11.43`.
+`MainLayout.tsx`: `HSGrowth CRM v1.11.47` → `HSGrowth CRM v1.12.0`.
 
 - [ ] **Step 2: Verificação final**
 
@@ -1750,7 +1752,7 @@ Run: `cd frontend && npm run type-check` → sem erros.
 ```bash
 git add CHANGELOG.md frontend/src/components/common/ChangelogModal.tsx frontend/src/layouts/MainLayout.tsx
 git commit -F - <<'EOF'
-chore(release): v1.11.43
+chore(release): v1.12.0
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 EOF
@@ -1761,10 +1763,10 @@ EOF
 ## Deploy (feito pelo usuário)
 
 1. Push da branch + PR para a `main`; merge pelo usuário.
-2. **Homo:** deploy da API → no console da API **nova**: `alembic upgrade head` → `alembic current` deve mostrar `6e7f8a9b0c1d (head)` → deploy do front (CACHEBUST).
+2. **Homo:** deploy da API → no console da API **nova**: `alembic upgrade head` → `alembic current` deve mostrar `7f8a9b0c1d2e (head)` → deploy do front (CACHEBUST).
 3. Teste no homo (Claude pelo Chrome, só leitura + edição de texto numa etapa e restaurar):
    - card de Prospecção Inbound e Outbound: extras certos;
    - card de Aquisição em Qualificação: texto aprovado;
    - card ganho/perdido: sem painel;
    - Configurações › Playbook: editar, ver no card, restaurar.
-4. **Produção:** mesma ordem (API → migration no container novo → front).
+4. **Produção:** mesma ordem (API → migration no container novo → front). **Pré-requisito:** a subida da Klose (1.11.44–1.11.47, com a migration `6e7f8a9b0c1d` da Entrega C) já tem de estar em produção — a migration deste pacote encadeia nela.

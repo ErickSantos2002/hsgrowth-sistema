@@ -1683,11 +1683,11 @@ EOF
 
 - [ ] **Step 1: Versão**
 
-Usar a próxima versão livre após o Pacote 1 (conferir o topo de `CHANGELOG.md`; se o Pacote 1 saiu como 1.11.43, esta é **1.11.44**). Atualizar os 3 lugares:
+Usar a próxima versão livre após o Pacote 1 (conferir o topo de `CHANGELOG.md`; se o Pacote 1 saiu como 1.12.0, esta é **1.12.1**). Atualizar os 3 lugares:
 
 `CHANGELOG.md`, acima da última versão:
 ```markdown
-## [1.11.44] — dd/mm/aaaa
+## [1.12.1] — dd/mm/aaaa
 
 ### Adicionado
 - **Painel da etapa — checagem:** o "Para avançar" virou uma lista com ✅/❌ dos requisitos que
@@ -1703,7 +1703,7 @@ Usar a próxima versão livre após o Pacote 1 (conferir o topo de `CHANGELOG.md
 `ChangelogModal.tsx`, no topo do array `CHANGELOG`:
 ```tsx
   {
-    version: "1.11.44",
+    version: "1.12.1",
     date: "dd/mm/aaaa",
     entries: [
       { type: "feature", text: "Painel da etapa: lista com ✅/❌ do que falta para avançar, igual ao que o CRM cobra." },
@@ -1712,7 +1712,7 @@ Usar a próxima versão livre após o Pacote 1 (conferir o topo de `CHANGELOG.md
     ],
   },
 ```
-`MainLayout.tsx`: `HSGrowth CRM v1.11.43` → `HSGrowth CRM v1.11.44`.
+`MainLayout.tsx`: `HSGrowth CRM v1.12.0` → `HSGrowth CRM v1.12.1`.
 
 - [ ] **Step 2: Verificação final**
 
@@ -1725,7 +1725,7 @@ Run: `cd frontend && npm run type-check` → sem erros.
 ```bash
 git add CHANGELOG.md frontend/src/components/common/ChangelogModal.tsx frontend/src/layouts/MainLayout.tsx
 git commit -F - <<'EOF'
-chore(release): v1.11.44
+chore(release): v1.12.1
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 EOF

@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-14-playbook-vendas-design.md` (seção "Pacote 3", 3.1–3.8).
 
-**Depende de:** Pacote 1 (migration `6e7f8a9b0c1d` e o `data-tour="painel-etapa"` do `PainelEtapa`). Mesma branch.
+**Depende de:** Pacote 1 (migration `7f8a9b0c1d2e` e o `data-tour="painel-etapa"` do `PainelEtapa`). Mesma branch.
 
 **Convenções do projeto (ler antes):**
 - Branch: `feat/playbook-vendas` (já existe, com a spec). Um commit por task, mensagem conventional **sem acentos**, terminando com `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` (usar `git commit -F - <<'EOF'`). **Perguntar ao usuário antes de cada commit**, salvo liberação explícita.
@@ -40,7 +40,7 @@
 | Arquivo | Ação | Responsabilidade |
 |---|---|---|
 | `backend/app/models/user.py` | alterar | 3 colunas do tour |
-| `backend/alembic/versions/2026_12_16_1000-7f8a9b0c1d2e_tour_usuarios.py` | criar | colunas em `users` (aditiva) |
+| `backend/alembic/versions/2026_12_17_1100-8a9b0c1d2e3f_tour_usuarios.py` | criar | colunas em `users` (aditiva) |
 | `backend/app/services/tour/__init__.py` | criar | pacote |
 | `backend/app/services/tour/telas.py` | criar | telas por função (fonte única) |
 | `backend/app/services/tour_service.py` | criar | concluir tela, marcar/desmarcar, campos da resposta |
@@ -76,7 +76,7 @@
 
 **Files:**
 - Modify: `backend/app/models/user.py` (import da linha 5; depois da linha 37, `must_change_password`)
-- Create: `backend/alembic/versions/2026_12_16_1000-7f8a9b0c1d2e_tour_usuarios.py`
+- Create: `backend/alembic/versions/2026_12_17_1100-8a9b0c1d2e3f_tour_usuarios.py`
 - Create: `backend/app/services/tour/__init__.py` (vazio)
 - Create: `backend/app/services/tour/telas.py`
 - Create: `backend/app/services/tour_service.py`
@@ -232,14 +232,14 @@ Logo depois de `    must_change_password = Column(Boolean, default=False, nullab
 
 - [ ] **Step 4: Migration (aditiva)**
 
-`backend/alembic/versions/2026_12_16_1000-7f8a9b0c1d2e_tour_usuarios.py`:
+`backend/alembic/versions/2026_12_17_1100-8a9b0c1d2e3f_tour_usuarios.py`:
 
 ```python
 """Playbook no CRM: tour guiado do usuário (colunas em users)
 
-Revision ID: 7f8a9b0c1d2e
-Revises: 6e7f8a9b0c1d
-Create Date: 2026-12-16 10:00:00
+Revision ID: 8a9b0c1d2e3f
+Revises: 7f8a9b0c1d2e
+Create Date: 2026-12-17 11:00:00
 
 Aditiva: três colunas com padrão (ninguém fica marcado). ATENÇÃO no deploy:
 o código novo lê estas colunas em toda consulta de usuário (login inclusive),
@@ -250,8 +250,8 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision = '7f8a9b0c1d2e'
-down_revision = '6e7f8a9b0c1d'
+revision = '8a9b0c1d2e3f'
+down_revision = '7f8a9b0c1d2e'
 branch_labels = None
 depends_on = None
 
@@ -269,7 +269,7 @@ def downgrade():
 ```
 
 Antes de salvar, conferir o head:
-`grep -l "down_revision = '6e7f8a9b0c1d'" backend/alembic/versions/*.py` deve listar **só** o arquivo novo, e `grep -l "^revision = '6e7f8a9b0c1d'" backend/alembic/versions/*.py` deve listar a migration do Pacote 1. Se o Pacote 2 tiver criado migration depois da `6e7f8a9b0c1d`, trocar `down_revision` (e o `Revises:` do cabeçalho) para o head atual.
+`grep -l "down_revision = '7f8a9b0c1d2e'" backend/alembic/versions/*.py` deve listar **só** o arquivo novo, e `grep -l "^revision = '7f8a9b0c1d2e'" backend/alembic/versions/*.py` deve listar a migration do Pacote 1. Se o Pacote 2 tiver criado migration depois da `7f8a9b0c1d2e`, trocar `down_revision` (e o `Revises:` do cabeçalho) para o head atual.
 
 - [ ] **Step 5: Lista de telas por função**
 
@@ -404,7 +404,7 @@ Expected: `19 passed` (12 de telas + 7 de service)
 - [ ] **Step 8: Commit** (perguntar antes)
 
 ```bash
-git add backend/app/models/user.py backend/alembic/versions/2026_12_16_1000-7f8a9b0c1d2e_tour_usuarios.py backend/app/services/tour/__init__.py backend/app/services/tour/telas.py backend/app/services/tour_service.py backend/tests/unit/test_tour.py
+git add backend/app/models/user.py backend/alembic/versions/2026_12_17_1100-8a9b0c1d2e3f_tour_usuarios.py backend/app/services/tour/__init__.py backend/app/services/tour/telas.py backend/app/services/tour_service.py backend/tests/unit/test_tour.py
 git commit -F - <<'EOF'
 feat(playbook): colunas do tour no usuario e telas do tour por funcao
 
@@ -1081,7 +1081,7 @@ por:
     echo "VITE_DOCS_URL=${VITE_DOCS_URL}" >> .env.production
 ```
 
-(Não há `.env.example` no front; o `frontend/.env` local não é versionado — quem quiser testar os links localmente acrescenta `VITE_DOCS_URL=https://...` nele, sem commitar.)
+(Não há `.env.example` no front; o `frontend/.env` local não é versionado — quem quiser testar os links localmente acrescenta `VITE_DOCS_URL=https://docshs.healthsafetytech.com/playbook` nele, sem commitar.)
 
 - [ ] **Step 3: Telas ↔ endereços**
 
@@ -2344,12 +2344,12 @@ EOF
 
 - [ ] **Step 1: Versão**
 
-Usar a próxima versão livre depois dos Pacotes 1 e 2 (conferir o topo de `CHANGELOG.md`; ex.: Pacote 1 = 1.11.43, Pacote 2 = 1.11.44 → **1.11.45**). Atualizar os 3 lugares:
+Usar a próxima versão livre depois dos Pacotes 1 e 2 (conferir o topo de `CHANGELOG.md`; ex.: Pacote 1 = 1.12.0, Pacote 2 = 1.12.1 → **1.12.2**). Atualizar os 3 lugares:
 
 `CHANGELOG.md`, acima da última versão:
 
 ```markdown
-## [1.11.45] — dd/mm/aaaa
+## [1.12.2] — dd/mm/aaaa
 
 ### Adicionado
 - **Tour guiado do CRM:** quem está marcado vê uma faixa no topo ("Tour do CRM: 3 de 9 telas
@@ -2369,7 +2369,7 @@ Usar a próxima versão livre depois dos Pacotes 1 e 2 (conferir o topo de `CHAN
 
 ```tsx
   {
-    version: "1.11.45",
+    version: "1.12.2",
     date: "dd/mm/aaaa",
     entries: [
       { type: "feature", text: "Tour guiado do CRM: faixa de progresso, roteiro de cada tela e lista do que falta." },
@@ -2379,7 +2379,7 @@ Usar a próxima versão livre depois dos Pacotes 1 e 2 (conferir o topo de `CHAN
   },
 ```
 
-`MainLayout.tsx`: `HSGrowth CRM v1.11.44` → `HSGrowth CRM v1.11.45`.
+`MainLayout.tsx`: `HSGrowth CRM v1.12.1` → `HSGrowth CRM v1.12.2`.
 
 - [ ] **Step 2: Verificação final**
 
@@ -2392,7 +2392,7 @@ Run: `cd frontend && npm run type-check` → sem erros.
 ```bash
 git add CHANGELOG.md frontend/src/components/common/ChangelogModal.tsx frontend/src/layouts/MainLayout.tsx
 git commit -F - <<'EOF'
-chore(release): v1.11.45
+chore(release): v1.12.2
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 EOF
@@ -2408,11 +2408,11 @@ EOF
 ## Deploy (feito pelo usuário)
 
 1. Push da branch + PR para a `main`; merge pelo usuário.
-2. **Easypanel (front, homo e produção):** criar o build arg **`VITE_DOCS_URL`** com o link direto da página do playbook no Docs.hs (pode ficar vazio até o link chegar — os links somem). Mudar build arg exige rebuild: subir o `CACHEBUST`.
+2. **Easypanel (front, homo e produção):** criar o build arg **`VITE_DOCS_URL`** com o link direto da página do playbook no Docs.hs: **`https://docshs.healthsafetytech.com/playbook`** (recebido em 16/12/2026; vazio = os links somem). Mudar build arg exige rebuild: subir o `CACHEBUST`.
 3. **Homo — ordem importa (subida em duas etapas).** O código novo lê as colunas do tour em **toda** consulta de usuário (login inclusive), então a coluna tem de existir **antes** da API nova. E o `alembic` do console só enxerga as migrations que estão **dentro do container que está rodando** (lição de 14/12/2026: rodar `alembic upgrade head` com o código antigo não fez nada). Por isso:
-   - **Subida A — só a migration:** um PR pequeno com **apenas** o arquivo `backend/alembic/versions/..._7f8a9b0c1d2e_...py` (sem model, sem código que lê as colunas). Merge → deploy da API → no console da API nova: `alembic upgrade head` → `alembic current` deve mostrar `7f8a9b0c1d2e (head)`. O sistema segue funcionando normal (colunas novas ninguém lê ainda).
+   - **Subida A — só a migration:** um PR pequeno com **apenas** o arquivo `backend/alembic/versions/..._8a9b0c1d2e3f_...py` (sem model, sem código que lê as colunas). Merge → deploy da API → no console da API nova: `alembic upgrade head` → `alembic current` deve mostrar `8a9b0c1d2e3f (head)`. O sistema segue funcionando normal (colunas novas ninguém lê ainda).
    - **Subida B — o resto do pacote:** merge do PR principal → deploy da API → deploy do front.
-   - Se o Pacote 1 (`6e7f8a9b0c1d`) ainda não estiver aplicado nesse ambiente, ele sobe junto na Subida A.
+   - Se o Pacote 1 (`7f8a9b0c1d2e`) ainda não estiver aplicado nesse ambiente, ele sobe junto na Subida A.
 4. Teste no homo (Claude pelo Chrome), com um usuário de teste SDR e um vendedor marcados:
    - cadastro: criar vendedor → campo já marcado; lista mostra "Tour: 0 de 9";
    - login → faixa no topo; o roteiro do Dashboard começa sozinho; Pular → faixa continua 0 de 9; recarregar a página na mesma sessão não recomeça;

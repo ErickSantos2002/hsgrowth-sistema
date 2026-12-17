@@ -21,12 +21,12 @@ leva o usuário até lá (Pacote 3).
 
 ## Pacotes
 
-| Pacote | O quê | Versão própria |
+| Pacote | O quê | Versão |
 |---|---|---|
-| **1** | **Painel da etapa — texto**: objetivo, o que fazer, para avançar (texto), prazo, se não avançar, extras com botão Copiar. Textos editáveis em Configurações | sim |
-| **2** | **Painel da etapa — checagem**: "Para avançar" com ✅/❌ lido do card e "dias na etapa × prazo", com alerta de prazo vencido | sim |
-| **3** | **Tour guiado** para usuário novo + marcador no cadastro do usuário + links para o Docs.hs | sim |
-| **4** | **Painel da etapa — cadência**: posição na cadência, sequência dos passos e "próximo passo" | sim |
+| **1** | **Painel da etapa — texto**: objetivo, o que fazer, para avançar (texto), prazo, se não avançar, extras com botão Copiar. Textos editáveis em Configurações | 1.12.0 |
+| **2** | **Painel da etapa — checagem**: "Para avançar" com ✅/❌ lido do card e "dias na etapa × prazo", com alerta de prazo vencido | 1.12.1 |
+| **3** | **Tour guiado** para usuário novo + marcador no cadastro do usuário + links para o Docs.hs | 1.12.2 |
+| **4** | **Painel da etapa — cadência**: posição na cadência, sequência dos passos e "próximo passo" | 1.12.3 |
 
 Cada pacote é uma branch/PR e uma release, testada no homo antes da produção.
 
@@ -127,8 +127,10 @@ sem espaços extras. Ex.: `(7, "diagnostico e proposta")`.
 | `updated_at` | datetime | |
 | `updated_by_id` | int FK `users.id` | `ondelete=SET NULL`, nullable |
 
-Migration aditiva (`down_revision = "5d6e7f8a9b0c"`): pode ir para produção antes do
-código.
+Migration aditiva (`down_revision = "6e7f8a9b0c1d"`, a da Entrega C da Klose): pode ir para
+produção antes do código. **Depende da Entrega C (v1.11.46, migration `6e7f8a9b0c1d`) já estar
+aplicada no ambiente** — por isso a subida da Klose (1.11.44–1.11.47) vai para produção antes do
+Playbook.
 
 ### 1.5 Backend
 
@@ -381,8 +383,8 @@ A API exata da biblioteca é conferida na documentação atual antes do plano.
 - Botão **"?"** na barra do topo, com menu: "Refazer o tour desta tela" e "Abrir a Central
   de Conhecimento".
 - URL em variável de ambiente do front: `VITE_DOCS_URL` — link direto para a página do
-  playbook no Docs.hs (o usuário vai mandar; o Docs.hs pede login e depois cai na página).
-  Sem a variável, o item e o link não aparecem.
+  playbook no Docs.hs: **`https://docshs.healthsafetytech.com/playbook`** (recebido em 16/12/2026; o Docs.hs pede login e depois cai
+  na página). Sem a variável, o item e o link não aparecem.
 
 ### 3.8 Testes
 
@@ -446,8 +448,7 @@ Testes do cálculo de situação dos passos, do dia útil e da ordem do próximo
 
 1. ~~Texto de Qualificação~~ — aprovado em 14/12/2026 (1.7).
 2. ~~Modo de obrigar o tour~~ — decidido em 14/12/2026: insistir sem bloquear, com lista de telas e progresso (3.1–3.4).
-3. **Endereço do Docs.hs** (3.7): o usuário vai mandar o link **direto para a página do
-   playbook** no Docs.hs (quem não estiver logado passa pelo login e cai na página). Até lá
-   fica configurável por `VITE_DOCS_URL` e os links não aparecem.
+3. ~~Endereço do Docs.hs~~ — recebido em 16/12/2026: `https://docshs.healthsafetytech.com/playbook` (3.7). Vai no build arg
+   `VITE_DOCS_URL` do front no Easypanel (homo e produção).
 4. **Pacote 4:** medir o `day_offset` das cadências antes de fechar a conta do "dia útil"
    (4.2).
